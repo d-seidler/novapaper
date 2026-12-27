@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("rejects malformed or insecure server URLs before contacting the server", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
-  for (const url of ["garbage", "ftp://quire.example", "https://user:pass@quire.example", "https://quire.example/?query"]) {
+  for (const url of ["garbage", "ftp://novapaper.example", "https://user:pass@novapaper.example", "https://novapaper.example/?query"]) {
     await expect(authenticateServer(url, "qt_desktop")).rejects.toThrow(t("badServerUrl"));
   }
   expect(fetch).not.toHaveBeenCalled();
@@ -45,7 +45,7 @@ it("keeps the dialog open and displays validation and authorization errors", asy
     submit();
     await vi.waitFor(() => expect(alert.textContent).toBe(t("badServerUrl")));
     expect(fetch).not.toHaveBeenCalled();
-    url.value = "https://quire.example";
+    url.value = "https://novapaper.example";
     submit();
     await vi.waitFor(() => expect(alert.textContent).toBe(t("serverUnauthorized")));
     expect(dialog.open).toBe(true);
@@ -62,7 +62,7 @@ it("clears a stored token on a later 401 and reopens sign-in with a localized me
     setItem: (key: string, value: string) => storage.set(key, value),
     removeItem: (key: string) => storage.delete(key),
   });
-  const credentials = { url: "https://quire.example", token: "qt_saved" };
+  const credentials = { url: "https://novapaper.example", token: "qt_saved" };
   localStorage.setItem(SERVER_KEY, JSON.stringify(credentials));
   const transport = vi.fn(async () => new Response(null, { status: 401 }));
   let reopened: ReturnType<typeof connectDialog> | undefined;
@@ -101,7 +101,7 @@ it("signs in with email and password: the server creates the token, the password
       if (body.password !== "right password") {
         return new Response(JSON.stringify({ error: { code: "bad_credentials", message: "" } }), { status: 401 });
       }
-      expect(body.name).toMatch(/^Quire Desktop/);
+      expect(body.name).toMatch(/^Novapaper Desktop/);
       return Response.json({ token: "qt_new", id: "1", name: body.name, createdAt: 0, expiresAt: 1, lastUsed: null });
     }
     return Response.json({ user: { id: "u", email: "a@example.org", name: "A" }, csrf: "" });

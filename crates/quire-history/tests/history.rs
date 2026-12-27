@@ -143,7 +143,7 @@ fn snapshot_records_authors_and_files() {
         .snapshot("Kapitel 1 überarbeitet", &[])
         .unwrap()
         .unwrap();
-    assert_eq!(second.authors, names(&["Quire"]));
+    assert_eq!(second.authors, names(&["Novapaper"]));
     assert_eq!(second.message, "Kapitel 1 überarbeitet");
     assert_eq!(second.files.len(), 1);
     let changed = &second.files[0];

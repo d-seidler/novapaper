@@ -24,7 +24,7 @@ it("sends Bearer credentials, backs off after failures, dispatches events and st
       headers: { "Content-Type": "text/event-stream" },
     }));
   vi.stubGlobal("fetch", fetch);
-  const url = "https://quire.example/api/v1/events?project=p";
+  const url = "https://novapaper.example/api/v1/events?project=p";
   const stream = fetchEventStream(url, "qt_desktop");
   const states: string[] = [];
   stream.addEventListener("open", () => states.push("open"));

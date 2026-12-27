@@ -1,4 +1,4 @@
-// Top bar of the signed-in pages: "Quire" (to the dashboard) and the account menu.
+// Top bar of the signed-in pages: "Novapaper" (to the dashboard) and the account menu.
 
 import { getLocale, setLocale, type Locale } from "@quire/ui/i18n";
 import type { PageContext } from "./context";

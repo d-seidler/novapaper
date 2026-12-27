@@ -27,7 +27,7 @@ pub enum McpError {
     Io(#[from] std::io::Error),
 }
 
-/// Contents of the connection file (also shown in Quire).
+/// Contents of the connection file (also shown in Novapaper).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Connection {
@@ -42,7 +42,7 @@ impl Connection {
     fn new(port: u16, token: String) -> Self {
         let url = format!("http://127.0.0.1:{port}/mcp");
         let command = format!(
-            "claude mcp add --scope user --transport http quire {url} --header \"Authorization: Bearer {token}\""
+            "claude mcp add --scope user --transport http novapaper {url} --header \"Authorization: Bearer {token}\""
         );
         Self {
             url,
@@ -118,7 +118,7 @@ async fn require_token(expected: Arc<String>, request: Request, next: Next) -> R
     } else {
         (
             StatusCode::UNAUTHORIZED,
-            "Quire: fehlendes oder falsches Token",
+            "Novapaper: fehlendes oder falsches Token",
         )
             .into_response()
     }
@@ -202,7 +202,7 @@ mod tests {
         fn edit(&self, _: EditRequest) -> HostResult<EditOutcome> {
             Err("x".into())
         }
-        fn write_file(&self, _: &str, _: &str) -> HostResult<()> {
+        fn write_file(&self, _: &str, _: &str, _: Option<&str>) -> HostResult<()> {
             Err("x".into())
         }
         fn reveal(&self, _: &str, _: u32, _: bool) -> HostResult<()> {
@@ -247,7 +247,7 @@ mod tests {
         let ok = post(c.port, Some(&c.token), &host).await;
         assert!(ok.starts_with("HTTP/1.1 200"), "{ok}");
         assert!(
-            ok.contains("Quire ist ein Typst-Editor"),
+            ok.contains("Novapaper ist ein Typst-Editor"),
             "Anweisungen fehlen: {ok}"
         );
         // Fremder Host-Header (DNS-Rebinding) wird trotz Token abgelehnt.

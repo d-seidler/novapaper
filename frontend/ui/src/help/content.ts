@@ -226,14 +226,14 @@ export const ABSCHNITTE: Abschnitt[] = [
     eintraege: [
       { latex: "", typst: "unknown variable: foo", hinweis: "Nach # steht ein Name, den es nicht gibt. Tippfehler, fehlender #import, oder ein # im Text, das maskiert werden muss (\\#)." },
       { latex: "", typst: "label `<x>` does not exist in the document", hinweis: "Verweis auf ein nicht vorhandenes Label. Bei @x. am Satzende den Punkt beachten (siehe Gliederung)." },
-      { latex: "", typst: "expected comma / unclosed delimiter", hinweis: "Klammer oder Anführungszeichen nicht geschlossen; Quire markiert die Stelle." },
+      { latex: "", typst: "expected comma / unclosed delimiter", hinweis: "Klammer oder Anführungszeichen nicht geschlossen; Novapaper markiert die Stelle." },
       { latex: "", typst: "file not found", hinweis: "Pfad relativ zur aktuellen Datei. Mit / am Anfang gilt er ab dem Projektordner." },
       { latex: "", typst: "unexpected underscore / Kursivschrift ungewollt", hinweis: "Ein _ im Text beginnt Kursivschrift: \\_ schreiben, z. B. in Dateinamen." },
     ],
   },
   {
     id: "quire",
-    titel: "Quire: Tastenkürzel",
+    titel: "Novapaper: Tastenkürzel",
     eintraege: [
       { latex: "Speichern", typst: "⌘S" },
       { latex: "PDF exportieren (speichern unter …)", typst: "⌘E" },
@@ -474,14 +474,14 @@ const ENGLISH: Abschnitt[] = [
     eintraege: [
       { latex: "", typst: "unknown variable: foo", hinweis: "The name after # is undefined. Check for typos or a missing #import, or escape a literal # with \\#." },
       { latex: "", typst: "label `<x>` does not exist in the document", hinweis: "The referenced label doesn’t exist. For @x. at the end of a sentence, check the period (see Structure and references)." },
-      { latex: "", typst: "expected comma / unclosed delimiter", hinweis: "A bracket or quote is unclosed. Quire highlights the location." },
+      { latex: "", typst: "expected comma / unclosed delimiter", hinweis: "A bracket or quote is unclosed. Novapaper highlights the location." },
       { latex: "", typst: "file not found", hinweis: "Paths are relative to the current file. Start with / to resolve from the project folder." },
       { latex: "", typst: "unexpected underscore / unexpected italics", hinweis: "An underscore starts italic text. Write \\_ for a literal underscore, for example in file names." },
     ],
   },
   {
     id: "quire",
-    titel: "Quire keyboard shortcuts",
+    titel: "Novapaper keyboard shortcuts",
     eintraege: [
       { latex: "Save", typst: "⌘S" },
       { latex: "Export PDF (save as …)", typst: "⌘E" },

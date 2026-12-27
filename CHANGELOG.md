@@ -4,6 +4,18 @@ Alle sichtbaren Änderungen stehen hier, die neueste Version oben. Der Release-W
 (`.github/workflows/release.yml`) nimmt den obersten Abschnitt als Release-Text; neue Einträge
 also unter einer neuen Überschrift `## <version> (<datum>)` ergänzen, bevor ein Tag gesetzt wird.
 
+## 0.1.3 (2026-12-27)
+
+**Quire heißt jetzt Novapaper.** Projekte, Einstellungen, Konten und Anmeldungen bleiben. Die neue App liegt neben der alten: Quire danach löschen oder deinstallieren (das Debian-Paket ersetzt die alte Version selbst). Bei Claude Code und Claude Desktop trägt sich die App unter dem neuen Namen ein, dafür Claude einmal neu starten. Andere KI-Programme, die du von Hand eingerichtet hast, brauchen den neuen Pfad. Die Dateien zum Herunterladen beginnen jetzt mit „Novapaper“.
+
+### Neu
+
+- **PDF-Fenster:** Das PDF lässt sich in ein eigenes Fenster ablösen, etwa für einen zweiten Bildschirm: mit dem vierten Ansichtssymbol oben rechts oder indem man die Leiste über dem PDF herauszieht. Es folgt weiter jeder Änderung, und Sprünge zwischen Text und PDF gehen in beide Richtungen. Der erste Knopf im PDF-Fenster oder das Schließen des Fensters setzt das PDF an seinen alten Platz zurück.
+
+### Geändert
+
+- **KI:** Vorschläge, Kommentare und Verlaufseinträge tragen den Namen der KI, die sie geschrieben hat, etwa „Codex (KI)“. Bisher stand dort immer „Claude (KI)“.
+
 ## 0.1.2 (2026-12-25)
 
 ### Entfernt

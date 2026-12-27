@@ -3,7 +3,7 @@ name = "quire"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Quire: Schreibumgebung für Typst, Editor und PDF in einem Fenster"
+description = "Novapaper: Schreibumgebung für Typst, Editor und PDF in einem Fenster"
 
 [lib]
 name = "quire_lib"

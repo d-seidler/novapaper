@@ -149,6 +149,77 @@ step("3 both open the project; A types, B sees it and both PDFs update", async (
   assert.equal(await editorText(b), TEXT);
 });
 
+step("3b A takes the PDF into its own window and docks it again", async () => {
+  /** Where everything is, to compare before and after. */
+  const layout = () => a.evaluate(() =>
+    [".qs-panel-col", ".qs-editor-col", ".qs-pdf-col", ".pdf-bar", ".pdf-bar .logs-btn", ".pdf-bar .download-btn", ".viewer-zoom", ".viewer-page"]
+      .map((sel) => {
+        const el = document.querySelector(sel);
+        const r = el?.getBoundingClientRect();
+        return `${sel} ${r ? [r.x, r.y, r.width, r.height].map(Math.round) : "-"}`;
+      }));
+  const docked = () => until("docked PDF", async () =>
+    (await a.locator(".qs-pdf-col").isVisible()) && (await a.locator("#viewer .textLayer span").count()) > 0);
+  const windowButton = a.locator('.qs-mode[data-mode="window"]');
+  await a.keyboard.press("Escape");
+  const before = await layout();
+
+  // With the button: the window shows the PDF and follows the text.
+  let [pdf] = await Promise.all([a.waitForEvent("popup"), windowButton.click()]);
+  pdf.on("pageerror", (e) => errors.push(`PDF window pageerror: ${e.message}`));
+  await waitPdfText(pdf, "Pelican");
+  await until("window title", async () => (await pdf.title()) === `${PROJECT} – PDF`);
+  assert.equal(await a.locator(".qs-pdf-col").isVisible(), false);
+  assert.equal(await a.locator(".qs-status .logs-btn").isVisible(), true);
+  await typeInEditor(a, "\n\nHeron");
+  await waitPdfText(pdf, "Heron");
+
+  // Jumps in both directions.
+  await pdf.locator("#viewer .textLayer span").filter({ hasText: "Pelican" }).dblclick();
+  await until("cursor at the clicked text", async () => (await a.locator("#editor .cm-activeLine").innerText()).includes("Pelican"));
+  await a.locator("#editor .cm-content").first().press("ControlOrMeta+j");
+  await pdf.locator(".viewer-marker").first().waitFor();
+
+  // A reload of the window keeps the connection.
+  await pdf.reload();
+  await waitPdfText(pdf, "Heron");
+
+  // Docked with the window's button: everything is where it was.
+  await typeInEditor(a, " and Egret");
+  await waitPdfText(pdf, "Egret");
+  await Promise.all([pdf.waitForEvent("close"), pdf.locator(".pdf-bar > button").first().click()]);
+  await docked();
+  await waitPdfText(a, "Egret");
+  await until("the layout from before", async () => JSON.stringify(await layout()) === JSON.stringify(before));
+
+  // Dragging the bar away undocks as well; closing the window docks.
+  const bar = await a.locator(".pdf-bar .viewer-gap").boundingBox();
+  const [x, y] = [bar.x + bar.width / 2, bar.y + bar.height / 2];
+  await a.mouse.move(x, y);
+  await a.mouse.down();
+  await a.mouse.move(x - 60, y + 150, { steps: 5 });
+  await a.locator(".pdf-undock-outline").waitFor();
+  [pdf] = await Promise.all([a.waitForEvent("popup"), a.mouse.up()]);
+  await waitPdfText(pdf, "Egret");
+  assert.equal(await a.locator(".pdf-undock-outline").count(), 0);
+  await pdf.close();
+  await docked();
+  await until("the layout from before", async () => JSON.stringify(await layout()) === JSON.stringify(before));
+
+  // Another view mode docks too, and leaving the page takes the window along.
+  [pdf] = await Promise.all([a.waitForEvent("popup"), windowButton.click()]);
+  await waitPdfText(pdf, "Egret");
+  await Promise.all([pdf.waitForEvent("close"), a.locator('.qs-mode[data-mode="both"]').click()]);
+  await docked();
+  [pdf] = await Promise.all([a.waitForEvent("popup"), windowButton.click()]);
+  await waitPdfText(pdf, "Egret");
+  await Promise.all([pdf.waitForEvent("close"), a.reload()]);
+  await a.locator("#editor .cm-content").first().waitFor();
+  await docked();
+  await typeInEditor(a, TEXT, { replace: true });
+  await waitPdfText(a, "Pelican");
+});
+
 step("4 B comments with a mention; A's bell opens the thread; A replies; B sees it", async () => {
   for (const page of [a, b]) {
     if (!(await page.locator(".review-margin").isVisible())) await page.locator(".review-btn").click();

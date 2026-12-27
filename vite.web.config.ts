@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { alias } from "./vite.config";
+import { alias, pages } from "./vite.config";
 
 // Hosted web app, served by quire-server (crates/quire-server). In development
 // API and WebSocket requests go to a local quire-server on port 39500.
@@ -13,5 +13,5 @@ export default defineConfig({
     proxy: { "/api": { target: "http://127.0.0.1:39500", ws: true } },
   },
   worker: { format: "es" },
-  build: { outDir: "../../dist-web", emptyOutDir: true, target: "es2022" },
+  build: { outDir: "../../dist-web", emptyOutDir: true, target: "es2022", rollupOptions: pages("web") },
 });

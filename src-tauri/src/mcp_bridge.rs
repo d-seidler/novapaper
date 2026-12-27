@@ -1,11 +1,11 @@
-//! `quire --mcp-attach`: the stdio bridge between a Claude client and the running Quire app.
+//! `novapaper --mcp-attach`: the stdio bridge between an AI client (Claude, Codex, …) and the running Novapaper app.
 //!
-//! Claude clients start their MCP servers when they start, so the bridge runs without the
+//! AI clients start their MCP servers when they start, so the bridge runs without the
 //! app (no window, no Tauri): it answers `initialize`, `ping` and `tools/list` itself from the
 //! compiled-in tool definitions ([`quire_mcp::tool_list`]). On a tool call it reads the
 //! connection file `mcp.json` (written by the app, see [`quire_mcp::start`]), connects to the
 //! app's Streamable HTTP endpoint and forwards the call; the app's answer goes back unchanged.
-//! If no app answers, the bridge opens Quire and waits for it (up to [`OPEN_TIMEOUT`]). A
+//! If no app answers, the bridge opens Novapaper and waits for it (up to [`OPEN_TIMEOUT`]). A
 //! dropped connection fails only the call in flight; the next call reconnects, re-reading
 //! `mcp.json`.
 //!
@@ -23,7 +23,7 @@ pub use crate::mcp_register::ATTACH_ARG;
 /// Bundle identifier of the app (`identifier` in `tauri.conf.json`), also the name of its
 /// config folder.
 pub const IDENTIFIER: &str = "de.dese.quire";
-/// How long a tool call waits for Quire to appear after opening it.
+/// How long a tool call waits for Novapaper to appear after opening it.
 pub const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long a forwarded tool call may take.
 const CALL_TIMEOUT: Duration = Duration::from_secs(600);
@@ -34,7 +34,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 /// Id of the bridge's own `initialize` request to the app.
 const INIT_ID: &str = "quire-bridge-init";
 
-/// Quire's config folder under `home`, as Tauri's `app_config_dir` resolves it.
+/// Novapaper's config folder under `home`, as Tauri's `app_config_dir` resolves it.
 pub fn config_dir(home: &Path) -> PathBuf {
     let base = if cfg!(target_os = "macos") {
         home.join("Library/Application Support")
@@ -81,7 +81,7 @@ impl std::fmt::Display for PostError {
 
 /// Why connecting to the app failed.
 enum ConnectError {
-    /// No connection file, or nothing listens: Quire is not running.
+    /// No connection file, or nothing listens: Novapaper is not running.
     Absent(String),
     /// Something answers, but not as expected (busy, wrong token, …).
     Failed(String),
@@ -135,7 +135,7 @@ impl Conn {
         };
         answer
             .map(Some)
-            .ok_or_else(|| PostError::Broken("Quire hat keine Antwort geschickt".into()))
+            .ok_or_else(|| PostError::Broken("Novapaper hat keine Antwort geschickt".into()))
     }
 }
 
@@ -167,11 +167,11 @@ fn read_sse(reader: impl BufRead, id: &Json) -> Option<String> {
     is_answer(&data, id).then_some(data)
 }
 
-/// The bridge state: the connection (if any) and how to open Quire.
+/// The bridge state: the connection (if any) and how to open Novapaper.
 pub struct Bridge {
     connection_file: PathBuf,
     open_app: Box<dyn FnMut() -> Result<(), String>>,
-    /// How long to wait for Quire after opening it.
+    /// How long to wait for Novapaper after opening it.
     pub timeout: Duration,
     conn: Option<Conn>,
     /// The client's `initialize` parameters, replayed to the app.
@@ -179,7 +179,7 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    /// A bridge to the app described by `connection_file`. `open_app` starts Quire.
+    /// A bridge to the app described by `connection_file`. `open_app` starts Novapaper.
     pub fn new(connection_file: PathBuf, open_app: Box<dyn FnMut() -> Result<(), String>>) -> Self {
         Self {
             connection_file,
@@ -223,7 +223,7 @@ impl Bridge {
         Some(json!({ "jsonrpc": "2.0", "id": id, "result": reply }).to_string())
     }
 
-    /// Forwards a tool call to the app, connecting (and opening Quire) if needed.
+    /// Forwards a tool call to the app, connecting (and opening Novapaper) if needed.
     fn forward(&mut self, id: Json, line: &str) -> String {
         for attempt in 0..2 {
             if self.conn.is_none() {
@@ -239,35 +239,37 @@ impl Bridge {
                 // The app is gone or restarted (new port, token or session): the call did not
                 // run, so connect again and send it once more.
                 Err(PostError::NotSent(_) | PostError::Status(401 | 404, _)) if attempt == 0 => {
-                    eprintln!("quire bridge: session gone, reconnecting");
+                    eprintln!("novapaper bridge: session gone, reconnecting");
                     self.conn = None;
                 }
                 Err(e) => {
-                    eprintln!("quire bridge: connection lost ({e})");
+                    eprintln!("novapaper bridge: connection lost ({e})");
                     self.conn = None;
                     return tool_error(
                         id,
                         format!(
-                            "Die Verbindung zu Quire ist abgebrochen ({e}). Der Aufruf wurde \
+                            "Die Verbindung zu Novapaper ist abgebrochen ({e}). Der Aufruf wurde \
                              vielleicht nicht ausgeführt. Der nächste Aufruf verbindet neu \
-                             (und öffnet Quire bei Bedarf)."
+                             (und öffnet Novapaper bei Bedarf)."
                         ),
                     );
                 }
             }
         }
-        tool_error(id, "Quire antwortet nicht.".into())
+        tool_error(id, "Novapaper antwortet nicht.".into())
     }
 
-    /// Connects to the running app; opens Quire and waits for it if it is not running.
+    /// Connects to the running app; opens Novapaper and waits for it if it is not running.
     fn connect(&mut self) -> Result<Conn, String> {
         match self.try_connect() {
             Ok(c) => return Ok(c),
-            Err(ConnectError::Failed(e)) => return Err(format!("Quire antwortet nicht ({e}).")),
-            Err(ConnectError::Absent(e)) => eprintln!("quire bridge: {e}; opening Quire"),
+            Err(ConnectError::Failed(e)) => {
+                return Err(format!("Novapaper antwortet nicht ({e})."));
+            }
+            Err(ConnectError::Absent(e)) => eprintln!("novapaper bridge: {e}; opening Novapaper"),
         }
         (self.open_app)()
-            .map_err(|e| format!("Quire läuft nicht und konnte nicht geöffnet werden: {e}"))?;
+            .map_err(|e| format!("Novapaper läuft nicht und konnte nicht geöffnet werden: {e}"))?;
         let deadline = Instant::now() + self.timeout;
         let step = (self.timeout / 10).min(Duration::from_millis(250));
         let mut last = String::new();
@@ -279,7 +281,7 @@ impl Bridge {
             }
         }
         Err(format!(
-            "Quire wurde geöffnet, war aber nach {} s noch nicht bereit ({last}). Nochmal \
+            "Novapaper wurde geöffnet, war aber nach {} s noch nicht bereit ({last}). Nochmal \
              versuchen, sobald das Fenster offen ist.",
             self.timeout.as_secs_f64().round()
         ))
@@ -333,7 +335,7 @@ impl Bridge {
         let initialized = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
         conn.post(&initialized.to_string(), None, PROBE_TIMEOUT)
             .map_err(fail)?;
-        eprintln!("quire bridge: connected to {}", conn.url);
+        eprintln!("novapaper bridge: connected to {}", conn.url);
         Ok(conn)
     }
 }
@@ -348,7 +350,7 @@ fn tool_error(id: Json, text: String) -> String {
     .to_string()
 }
 
-/// Opens Quire: on macOS by its bundle identifier, else (or if that fails) the own executable
+/// Opens Novapaper: on macOS by its bundle identifier, else (or if that fails) the own executable
 /// without arguments, detached from the bridge's stdin and stdout.
 pub fn open_quire() -> Result<(), String> {
     use std::process::{Command, Stdio};
@@ -362,8 +364,8 @@ pub fn open_quire() -> Result<(), String> {
             .status();
         match status {
             Ok(s) if s.success() => return Ok(()),
-            Ok(s) => eprintln!("quire bridge: 'open -b {IDENTIFIER}' failed ({s})"),
-            Err(e) => eprintln!("quire bridge: 'open' failed ({e})"),
+            Ok(s) => eprintln!("novapaper bridge: 'open -b {IDENTIFIER}' failed ({s})"),
+            Err(e) => eprintln!("novapaper bridge: 'open' failed ({e})"),
         }
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -384,7 +386,7 @@ pub fn open_quire() -> Result<(), String> {
     Ok(())
 }
 
-/// Runs the bridge on stdin/stdout until stdin closes. Never exits because Quire is closed.
+/// Runs the bridge on stdin/stdout until stdin closes. Never exits because Novapaper is closed.
 pub fn run_attach() -> std::io::Result<()> {
     let home = crate::mcp_register::home_dir().unwrap_or_default();
     let file = config_dir(&home).join("mcp.json");
@@ -512,7 +514,7 @@ mod tests {
                 assert_eq!(msg["id"], INIT_ID);
                 let r = json!({ "jsonrpc": "2.0", "id": id, "result": {
                     "protocolVersion": "2025-06-18", "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "quire", "version": "0" } } });
+                    "serverInfo": { "name": "novapaper", "version": "0" } } });
                 let extra = format!("Mcp-Session-Id: {session}\r\n");
                 return respond("200 OK", "application/json", &extra, &r.to_string());
             }
@@ -576,7 +578,7 @@ mod tests {
                 "clientInfo": { "name": "test", "version": "1" } } });
         let r: Json = serde_json::from_str(&b.handle_line(&init.to_string()).unwrap()).unwrap();
         assert_eq!(r["id"], 1);
-        assert_eq!(r["result"]["serverInfo"]["name"], "quire");
+        assert_eq!(r["result"]["serverInfo"]["name"], "novapaper");
         assert!(r["result"]["capabilities"]["tools"].is_object(), "{r}");
         assert_eq!(r["result"]["protocolVersion"], "2025-06-18", "{r}");
         assert!(
@@ -647,7 +649,7 @@ mod tests {
         second.drop_calls.store(1, Ordering::SeqCst);
         let (err, text) = call(&mut b, "compile");
         assert!(
-            err && text.contains("Verbindung zu Quire ist abgebrochen"),
+            err && text.contains("Verbindung zu Novapaper ist abgebrochen"),
             "{text}"
         );
         assert_eq!(call(&mut b, "compile"), (false, "b:compile".into()));
@@ -727,10 +729,10 @@ mod tests {
         fn render_page(&self, _: u32, _: f32) -> quire_mcp::HostResult<Vec<u8>> {
             Err("kein Projekt".into())
         }
-        fn edit(&self, _: quire_mcp::EditRequest) -> quire_mcp::HostResult<quire_mcp::EditOutcome> {
-            Err("kein Projekt".into())
+        fn edit(&self, r: quire_mcp::EditRequest) -> quire_mcp::HostResult<quire_mcp::EditOutcome> {
+            Err(format!("kein Projekt für {}", r.client.unwrap_or_default()))
         }
-        fn write_file(&self, _: &str, _: &str) -> quire_mcp::HostResult<()> {
+        fn write_file(&self, _: &str, _: &str, _: Option<&str>) -> quire_mcp::HostResult<()> {
             Err("kein Projekt".into())
         }
         fn reveal(&self, _: &str, _: u32, _: bool) -> quire_mcp::HostResult<()> {
@@ -752,6 +754,41 @@ mod tests {
         b.handle_line(&init.to_string()).unwrap();
         assert_eq!(call(&mut b, "list_files"), (false, "Keine Dateien.".into()));
         assert_eq!(call(&mut b, "status"), (true, "kein Projekt".into()));
+        drop(server);
+    }
+
+    /// The AI's own name reaches the app through bridge and HTTP server, so its changes carry it.
+    #[test]
+    fn the_app_learns_which_ai_is_calling() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("mcp.json");
+        let server =
+            tauri::async_runtime::block_on(quire_mcp::start(Arc::new(NoProject), file.clone()))
+                .unwrap();
+        for (info, expected) in [
+            (
+                json!({ "name": "claude-code", "version": "1" }),
+                "claude-code",
+            ),
+            (
+                json!({ "name": "codex-mcp-client", "title": "Codex", "version": "1" }),
+                "Codex",
+            ),
+        ] {
+            let mut b = Bridge::new(file.clone(), no_open());
+            let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": { "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": info } });
+            b.handle_line(&init.to_string()).unwrap();
+            let edit = json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                "params": { "name": "edit_file", "arguments":
+                    { "path": "a.typ", "old_string": "a", "new_string": "b" } } });
+            let reply = b.handle_line(&edit.to_string()).unwrap();
+            assert!(
+                reply.contains(&format!("kein Projekt für {expected}\"")),
+                "{reply}"
+            );
+        }
         drop(server);
     }
 

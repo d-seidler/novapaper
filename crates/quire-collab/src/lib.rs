@@ -1,4 +1,4 @@
-//! Embeddable collaboration rooms and persistence for Quire projects.
+//! Embeddable collaboration rooms and persistence for Novapaper projects.
 
 use std::path::Path;
 

@@ -27,7 +27,7 @@ export interface CollabUser {
   kind: "human" | "ai";
 }
 
-/** The AI agent (Claude via MCP). Its changes are always attributed to this user. */
+/** Claude via MCP; other AI clients get their own author from `aiUser` (./ai). */
 export const AI_USER: CollabUser = { id: "ai:claude", name: `Claude${storedAiSuffix}`, color: "#8b5cf6", kind: "ai" };
 
 // ---- Yjs schema (per text file: room "file:<path>") ----------------------

@@ -46,7 +46,7 @@ pub struct Author {
     pub user: Option<Uuid>,
     pub name: String,
     pub color: String,
-    /// For `ai:*` ids: the AI's name in notifications ("Claude (KI)").
+    /// For `ai:*` ids: the AI's name in notifications ("Claude (KI)", "Codex (KI)").
     pub ai: Option<String>,
     /// For `ai:*` ids: the account whose connection wrote the message (if known).
     pub via: Option<Uuid>,
@@ -104,15 +104,35 @@ fn num_of(v: &Value, key: &str) -> Option<i64> {
     n.as_i64().or_else(|| n.as_f64().map(|f| f as i64))
 }
 
+/// Name of the AI `ai:<slug>` in notifications, e.g. "Codex (KI)". The author's own `name` only
+/// counts if it is the slug written out ("Visual Studio Code (KI)" for `visual-studio-code`), so
+/// an item cannot show another name than its id.
+fn ai_name(slug: &str, name: &str) -> String {
+    let plain = |s: &str| -> String {
+        s.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    let base = name.strip_suffix(" (KI)").unwrap_or(name).trim();
+    if !base.is_empty() && plain(base) == plain(slug) {
+        return format!("{base} (KI)");
+    }
+    let mut chars = slug.chars();
+    let first = chars.next().map(char::to_uppercase);
+    format!(
+        "{}{} (KI)",
+        first.into_iter().flatten().collect::<String>(),
+        chars.as_str()
+    )
+}
+
 fn author_of(v: Option<&Value>) -> Option<Author> {
     let v = v.filter(|v| v.is_object())?;
     let id = str_of(v, "id");
     let name = str_of(v, "name");
     let color = str_of(v, "color");
-    let ai = id.strip_prefix("ai:").map(|n| match n {
-        "claude" => "Claude (KI)".to_owned(),
-        n => format!("{n} (KI)"),
-    });
+    let ai = id.strip_prefix("ai:").map(|n| ai_name(n, &name));
     Some(Author {
         user: user_of(&id),
         name: if name.is_empty() { id } else { name },
@@ -701,4 +721,22 @@ async fn threads(
     .fetch_all(&st.db)
     .await?;
     Ok(Json(rows.into_iter().map(Into::into).collect()))
+}
+
+#[cfg(test)]
+mod ai_name_tests {
+    use super::ai_name;
+
+    #[test]
+    fn the_name_follows_the_id() {
+        assert_eq!(ai_name("claude", "Claude (KI)"), "Claude (KI)");
+        assert_eq!(ai_name("claude", ""), "Claude (KI)");
+        assert_eq!(ai_name("codex", "Codex (KI)"), "Codex (KI)");
+        assert_eq!(
+            ai_name("visual-studio-code", "Visual Studio Code (KI)"),
+            "Visual Studio Code (KI)"
+        );
+        // Another name than the id says is not shown.
+        assert_eq!(ai_name("codex", "Dave"), "Codex (KI)");
+    }
 }

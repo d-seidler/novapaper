@@ -5,6 +5,8 @@ import { getBackend, type Backend } from "@quire/ui/api/backend";
 import type { EditorState, ProjectInfo } from "@quire/ui/api/types";
 import { createLocalDocs, type DocProvider } from "@quire/ui/collab/client";
 import { createLocalHistoryApi } from "@quire/ui/collab/local-history";
+import { aiUser } from "@quire/ui/collab/ai";
+import { displayAiName } from "@quire/ui/collab/i18n";
 import { AI_USER, type CollabUser, type HistoryApi } from "@quire/ui/collab/types";
 import type { ReviewStore } from "@quire/ui/review";
 import type { MenuItem } from "@quire/ui/shell";
@@ -26,6 +28,8 @@ interface App {
   localHistory: HistoryApi | null;
   localDocs: DocProvider;
   user: CollabUser;
+  /** AIs that can be mentioned: Claude and every other one that wrote since the start. */
+  ais: Map<string, CollabUser>;
   mcpGeneration: number;
   profile?: ShareDialogHandle;
   /** MCP server of the app (null: not running or browser mock); adds a menu entry. */
@@ -69,7 +73,7 @@ async function attachProject(app: App, info: ProjectInfo) {
   app.localProject = info;
   const name = info.root.split(/[\\/]/).pop() ?? "";
   await setMcpTarget(app, "local");
-  await app.ws.attach(info, { name, title: `${name} – Quire` });
+  await app.ws.attach(info, { name, title: `${name} – Novapaper` });
 }
 
 async function pickFolder(app: App) {
@@ -107,20 +111,23 @@ async function ausfuehren(app: App, req: DesktopHostRequest) {
     if (req.generation !== app.mcpGeneration) throw new Error("Das Projekt wurde gewechselt.");
     if (server) checkServerPermission(server.project, req);
     if (isServerRequest(req)) {
-      if (!server) throw new Error("In Quire ist kein Serverprojekt geöffnet.");
+      if (!server) throw new Error("In Novapaper ist kein Serverprojekt geöffnet.");
       const data = await serverMcp(server.project, req);
       await backend.hostReply(req.id, { ok: true, data });
       return;
     }
     ws.preview.hide();
+    const ai = aiUser("client" in req ? req.client : null);
+    if ("client" in req) app.ais.set(ai.id, ai);
+    const name = displayAiName(ai.name);
     if (req.kind === "edit") {
-      const n = await editor.applyEdit(req.path, req.oldString, req.newString, req.replaceAll);
+      const n = await editor.applyEdit(req.path, req.oldString, req.newString, req.replaceAll, ai);
       await backend.hostReply(req.id, { ok: true, replacements: n });
-      ws.setStatus(`Claude hat ${req.path} geändert (${n}×): als Vorschlag im Review annehmen oder ablehnen`);
+      ws.setStatus(`${name} hat ${req.path} geändert (${n}×): als Vorschlag im Review annehmen oder ablehnen`);
     } else if (req.kind === "write") {
-      await editor.writeText(req.path, req.text);
+      await editor.writeText(req.path, req.text, ai);
       await backend.hostReply(req.id, { ok: true });
-      ws.setStatus(`Claude hat ${req.path} geschrieben: als Vorschlag im Review annehmen oder ablehnen`);
+      ws.setStatus(`${name} hat ${req.path} geschrieben: als Vorschlag im Review annehmen oder ablehnen`);
     } else if (req.kind === "review") {
       const data = await withReview(ws, req.path, (store, text) => reviewSummary(store, text));
       await backend.hostReply(req.id, { ok: true, data });
@@ -130,16 +137,16 @@ async function ausfuehren(app: App, req: DesktopHostRequest) {
         if (server) checkServerPermission(server.project, req);
         if (req.replyTo) {
           if (!store.get(req.replyTo)) throw new Error(`Kommentar ${req.replyTo} nicht gefunden`);
-          return store.reply(req.replyTo, req.text, AI_USER);
+          return store.reply(req.replyTo, req.text, ai);
         }
         const at = text.indexOf(req.quote);
         if (at < 0) throw new Error(`„${req.quote.slice(0, 60)}“ kommt in ${req.path} nicht vor`);
-        return store.addComment(at, at + req.quote.length, req.text, AI_USER);
+        return store.addComment(at, at + req.quote.length, req.text, ai);
       });
       void (server?.project.collab.history ?? app.localHistory)
-        ?.note(AI_USER.name, `Kommentar in ${req.path}`).catch(() => {});
+        ?.note(ai.name, `Kommentar in ${req.path}`).catch(() => {});
       await backend.hostReply(req.id, { ok: true, data: id });
-      ws.setStatus(`Claude hat ${req.path} kommentiert`);
+      ws.setStatus(`${name} hat ${req.path} kommentiert`);
     } else {
       const pos = { line: Math.max(0, req.line - 1), character: 0 };
       await editor.open(req.path, pos);
@@ -181,10 +188,10 @@ function reviewSummary(store: ReviewStore, text: string) {
 }
 
 const MCP_HINT =
-  "Quire ist automatisch bei Claude Code und Claude Desktop eingetragen " +
-  "(Claude nach dem ersten Start von Quire einmal neu starten)";
+  "Novapaper ist automatisch bei Claude Code und Claude Desktop eingetragen " +
+  "(Claude nach dem ersten Start von Novapaper einmal neu starten)";
 
-/** MCP-Eintrag im Menü: zeigt, dass der Server läuft und Quire bei Claude Code und Claude Desktop
+/** MCP-Eintrag im Menü: zeigt, dass der Server läuft und Novapaper bei Claude Code und Claude Desktop
  *  automatisch eingetragen ist; kopiert als Rückfallweg den Befehl für Claude Code. */
 async function initMcp(app: App) {
   const verbindung = await app.backend.mcpConnection().catch(() => null);
@@ -243,8 +250,8 @@ function mountLocal(app: App) {
       } },
     ]),
     exportPdf: { label: () => t("exportPdf"), run: () => exportierePdf(app) },
-    // Locally only oneself and the AI can be mentioned.
-    mentionCandidates: () => [app.user, AI_USER].map(({ id, name, color }) => ({ id, name, color })),
+    // Locally only oneself and the AIs can be mentioned.
+    mentionCandidates: () => [app.user, ...app.ais.values()].map(({ id, name, color }) => ({ id, name, color })),
   });
   app.profile = createShareDialog({
     status: async () => ({ me: app.user }),
@@ -261,14 +268,14 @@ function leaveServer(app: App) {
   app.server?.stop();
   app.server = null;
   mountLocal(app);
-  document.title = "Quire";
+  document.title = "Novapaper";
   updateWindowTitle(app);
 }
 
 function updateWindowTitle(app: App) {
   if (!isTauri()) return;
   void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
-    getCurrentWindow().setTitle(app.server ? document.title : "Quire"),
+    getCurrentWindow().setTitle(app.server ? document.title : "Novapaper"),
   ).catch(err => app.ws.reportError(err));
 }
 
@@ -445,6 +452,7 @@ async function main() {
     backend,
     localHistory: null,
     mcp: null,
+    ais: new Map([[AI_USER.id, AI_USER]]),
     mcpGeneration: isTauri() ? await invoke<number>("set_mcp_target", { kind: "none" }) : 0,
     user: isTauri() ? await invoke<CollabUser>("local_user").catch(() => LOCAL_USER) : LOCAL_USER,
     localProject: null,
@@ -474,7 +482,7 @@ async function main() {
     await openProject(app, "/mock/projekt");
     return;
   }
-  // `quire <ordner>` opens that project right away.
+  // `novapaper <ordner>` opens that project right away.
   const startup = await invoke<string | null>("startup_project");
   if (startup) await openProject(app, startup);
   else ws.setStatus("Ordner öffnen (⌘O)");

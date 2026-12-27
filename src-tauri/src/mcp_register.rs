@@ -1,20 +1,21 @@
-//! Self-registration with Claude: makes Quire's MCP tools available without setup.
+//! Self-registration with Claude: makes Novapaper's MCP tools available without setup.
 //!
-//! On every start of the installed app (a background thread, see [`allowed`]), Quire adds
-//! `"quire": { "command": "<this exe>", "args": ["--mcp-attach"] }` under the top-level
+//! On every start of the installed app (a background thread, see [`allowed`]), Novapaper adds
+//! `"novapaper": { "command": "<this exe>", "args": ["--mcp-attach"] }` under the top-level
 //! `mcpServers` of Claude Code (`~/.claude.json`) and Claude Desktop
 //! (`claude_desktop_config.json`), see [`clients`]. The entry starts the stdio bridge
 //! ([`crate::mcp_bridge`]), which forwards tool calls to the running app.
 //!
 //! These files belong to other programs, so they are treated with care: only
-//! `mcpServers.quire` changes, everything else keeps its text, order and formatting (the
+//! `mcpServers.novapaper` changes, everything else keeps its text, order and formatting (the
 //! edit splices the file's text instead of re-serialising it); a file that does not parse is
-//! left alone; nothing is written when the entry is already there; a `quire` entry with other
-//! arguments, or with a command that is not a Quire executable, is the user's and stays;
+//! left alone; nothing is written when the entry is already there; an entry of that name with other
+//! arguments, or with a command that is not a Novapaper executable, is the user's and stays;
 //! writes are atomic (temp file, rename) and start over if the file changed meanwhile; one
 //! backup `<file>.quire-backup` is kept from before the first change. The setting
-//! `autoRegister: false` in Quire's `settings.json` turns it off, which also removes the
-//! entries that match ours exactly.
+//! `autoRegister: false` in Novapaper's `settings.json` turns it off, which also removes the
+//! entries that match ours exactly. Up to 0.1.2 the app was called Quire and its entry `quire`:
+//! an entry of that name that is ours is renamed.
 //!
 //! Every function takes the home directory (and the settings file) as a parameter, so tests
 //! use temp directories.
@@ -26,7 +27,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value as Json, json};
 
 /// Name of our entry under `mcpServers`.
-pub const ENTRY: &str = "quire";
+pub const ENTRY: &str = "novapaper";
+/// Its name up to 0.1.2, when the app was called Quire; also the old name of the executable.
+const OLD_ENTRY: &str = "quire";
 /// The argument that starts the bridge (see [`crate::mcp_bridge`]).
 pub const ATTACH_ARG: &str = "--mcp-attach";
 /// Key in `settings.json` that turns self-registration off.
@@ -51,7 +54,7 @@ pub enum Flavor {
     ClaudeDesktop,
 }
 
-/// A Claude client whose configuration Quire registers itself in.
+/// A Claude client whose configuration Novapaper registers itself in.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Client {
     /// Display name, e.g. "Claude Code".
@@ -99,17 +102,17 @@ pub fn clients(home: &Path) -> Vec<Client> {
 pub enum Status {
     /// The client is not installed.
     NotFound,
-    /// The client is installed but has no Quire entry.
+    /// The client is installed but has no Novapaper entry.
     NotRegistered,
     /// Our entry is there, unchanged.
     Registered,
     /// Our entry was added now.
     Added,
-    /// Our entry pointed to another Quire executable and was updated.
+    /// Our entry pointed to another Novapaper executable and was updated.
     Updated,
     /// Our entry was removed (registration turned off).
     Removed,
-    /// There is a `quire` entry that is not ours: the user's, left alone.
+    /// There is a `novapaper` entry that is not ours: the user's, left alone.
     Custom,
     /// The file does not parse or has an unexpected shape; left untouched.
     Invalid(String),
@@ -141,7 +144,7 @@ impl Report {
             _ => return None,
         };
         Some(format!(
-            "MCP: Quire {what} {} ({}). Restart {} if it is running.",
+            "MCP: Novapaper {what} {} ({}). Restart {} if it is running.",
             self.client.name,
             self.client.file.display(),
             self.client.name
@@ -158,7 +161,7 @@ pub fn blocked_reason(exe: &Path) -> Option<&'static str> {
     } else if s.starts_with("/Volumes/") {
         Some("running from a disk image or external volume")
     } else if s.contains("AppTranslocation") {
-        Some("running from a translocated (quarantined) location; move Quire to Applications")
+        Some("running from a translocated (quarantined) location; move Novapaper to Applications")
     } else {
         None
     }
@@ -236,17 +239,18 @@ pub fn sync_on_start(settings: &Path) {
 enum Match {
     /// Same command and arguments.
     Same,
-    /// Same arguments, another Quire executable (the app moved or an older copy).
+    /// Same arguments, another Novapaper executable (the app moved or an older copy).
     Moved,
     /// Anything else: the user's own entry.
     Custom,
 }
 
-/// Whether `command` names a Quire executable (`…/quire` or `…\quire.exe`).
-fn is_quire_exe(command: &str) -> bool {
+/// Whether `command` names a Novapaper executable (`…/novapaper` or `…\novapaper.exe`,
+/// also under the old name).
+fn is_our_exe(command: &str) -> bool {
     let name = command.rsplit(['/', '\\']).next().unwrap_or(command);
     let lower = name.to_ascii_lowercase();
-    lower.strip_suffix(".exe").unwrap_or(&lower) == ENTRY
+    [ENTRY, OLD_ENTRY].contains(&lower.strip_suffix(".exe").unwrap_or(&lower))
 }
 
 fn compare(existing: &Json, ours: &Json) -> Match {
@@ -255,7 +259,7 @@ fn compare(existing: &Json, ours: &Json) -> Match {
         Match::Custom
     } else if command == ours.get("command") {
         Match::Same
-    } else if command.and_then(Json::as_str).is_some_and(is_quire_exe) {
+    } else if command.and_then(Json::as_str).is_some_and(is_our_exe) {
         Match::Moved
     } else {
         Match::Custom
@@ -479,9 +483,37 @@ fn servers_of(text: &str, root: &Object) -> Result<Option<Object>, Status> {
         .ok_or_else(|| Status::Invalid("'mcpServers' is not an object".into()))
 }
 
+/// Gives our entry from before the renaming its new name, or drops it if the new one is there
+/// too. `None`: there is no such entry, or it is the user's.
+fn rename_old(text: &str, ours: &Json) -> Option<String> {
+    let servers = servers_of(text, &validate(text).ok()?).ok()??;
+    let k = servers.members.iter().rposition(|m| m.key == OLD_ENTRY)?;
+    let old = &servers.members[k];
+    let value: Json = serde_json::from_str(&text[old.value.clone()]).ok()?;
+    if matches!(compare(&value, ours), Match::Custom) {
+        return None;
+    }
+    if servers.get(ENTRY).is_some() {
+        return Some(remove_member(text, &servers, k));
+    }
+    let key_end = skip_string(text.as_bytes(), old.key_start)?;
+    Some(splice(
+        text,
+        old.key_start..key_end,
+        &format!("\"{ENTRY}\""),
+    ))
+}
+
 /// Adds or updates our entry in the configuration `text`: `Ok` = the new text, `Err` = leave
 /// the file and report that status.
 fn register_text(text: &str, ours: &Json) -> Result<(String, Status), Status> {
+    if let Some(renamed) = rename_old(text, ours) {
+        return match register_text(&renamed, ours) {
+            Ok((new, _)) => Ok((new, Status::Updated)),
+            Err(Status::Registered) => Ok((renamed, Status::Updated)),
+            Err(status) => Err(status),
+        };
+    }
     let root = validate(text)?;
     let Some(servers) = servers_of(text, &root)? else {
         let value = json!({ ENTRY: ours });
@@ -510,6 +542,9 @@ fn register_text(text: &str, ours: &Json) -> Result<(String, Status), Status> {
 
 /// Removes our entry from `text` if it matches `ours` exactly (command and arguments).
 fn unregister_text(text: &str, ours: &Json) -> Result<(String, Status), Status> {
+    if let Some(renamed) = rename_old(text, ours) {
+        return unregister_text(&renamed, ours);
+    }
     let root = validate(text)?;
     let servers = servers_of(text, &root)?.ok_or(Status::NotRegistered)?;
     let k = servers
@@ -677,7 +712,7 @@ mod tests {
     }
 
     fn exe() -> PathBuf {
-        PathBuf::from("/Applications/Quire.app/Contents/MacOS/quire")
+        PathBuf::from("/Applications/Novapaper.app/Contents/MacOS/novapaper")
     }
 
     fn read(p: &Path) -> String {
@@ -703,11 +738,17 @@ mod tests {
         let pos = |k: &str| text.find(k).unwrap();
         assert!(pos("zeta") < pos("mcpServers") && pos("mcpServers") < pos("alpha"));
         assert!(pos("\"b\"") < pos("\"a\""));
-        assert!(pos("other") < pos("\"quire\""));
+        assert!(pos("other") < pos("\"novapaper\""));
         let v = parsed(&f);
-        assert_eq!(v["mcpServers"]["quire"], entry(&exe(), Flavor::ClaudeCode));
-        assert_eq!(v["mcpServers"]["quire"]["type"], "stdio");
-        assert_eq!(v["mcpServers"]["quire"]["args"], json!(["--mcp-attach"]));
+        assert_eq!(
+            v["mcpServers"]["novapaper"],
+            entry(&exe(), Flavor::ClaudeCode)
+        );
+        assert_eq!(v["mcpServers"]["novapaper"]["type"], "stdio");
+        assert_eq!(
+            v["mcpServers"]["novapaper"]["args"],
+            json!(["--mcp-attach"])
+        );
         assert_eq!(v["mcpServers"]["other"]["command"], "x");
         assert!(r[0].log_line().unwrap().contains("Claude Code"));
     }
@@ -720,7 +761,7 @@ mod tests {
         std::fs::write(&f, original).unwrap();
         assert_eq!(home.sync()[0].status, Status::Added);
         let text = read(&f);
-        assert!(text.starts_with("{\n  \"numStartups\": 3,\n  \"projects\": {\n    \"/a\": {}\n  },\n  \"mcpServers\": {\n    \"quire\": {\n"), "{text}");
+        assert!(text.starts_with("{\n  \"numStartups\": 3,\n  \"projects\": {\n    \"/a\": {}\n  },\n  \"mcpServers\": {\n    \"novapaper\": {\n"), "{text}");
         assert!(text.ends_with("\n  }\n}\n"), "{text}");
         // Removing it again restores the original text.
         home.set_auto_register(false);
@@ -742,7 +783,7 @@ mod tests {
         let r = home.sync();
         assert_eq!(r[1].status, Status::Added);
         assert_eq!(
-            parsed(&c.file)["mcpServers"]["quire"],
+            parsed(&c.file)["mcpServers"]["novapaper"],
             json!({ "command": exe().to_string_lossy(), "args": ["--mcp-attach"] })
         );
         // Claude Code needs its file to exist.
@@ -794,27 +835,64 @@ mod tests {
         let home = Home::new();
         let f = home.claude();
         // Other arguments: the user's.
-        let custom = r#"{"mcpServers":{"quire":{"command":"/x/quire","args":["--mcp"]}}}"#;
+        let custom = r#"{"mcpServers":{"novapaper":{"command":"/x/novapaper","args":["--mcp"]}}}"#;
         std::fs::write(&f, custom).unwrap();
         assert_eq!(home.sync()[0].status, Status::Custom);
         assert_eq!(read(&f), custom);
         // Same arguments, but another program: the user's.
         let other =
-            r#"{"mcpServers":{"quire":{"command":"/usr/bin/npx","args":["--mcp-attach"]}}}"#;
+            r#"{"mcpServers":{"novapaper":{"command":"/usr/bin/npx","args":["--mcp-attach"]}}}"#;
         std::fs::write(&f, other).unwrap();
         assert_eq!(home.sync()[0].status, Status::Custom);
         assert_eq!(read(&f), other);
-        // An older Quire executable: updated, other fields of the entry kept.
+        // An older Novapaper executable: updated, other fields of the entry kept.
         std::fs::write(
             &f,
-            r#"{"mcpServers":{"quire":{"type":"stdio","command":"/old/Quire.app/Contents/MacOS/quire","args":["--mcp-attach"],"env":{"A":"1"}}}}"#,
+            r#"{"mcpServers":{"novapaper":{"type":"stdio","command":"/old/Novapaper.app/Contents/MacOS/novapaper","args":["--mcp-attach"],"env":{"A":"1"}}}}"#,
         )
         .unwrap();
         assert_eq!(home.sync()[0].status, Status::Updated);
         let v = parsed(&f);
-        assert_eq!(v["mcpServers"]["quire"]["command"], json!(exe()));
-        assert_eq!(v["mcpServers"]["quire"]["env"]["A"], "1");
+        assert_eq!(v["mcpServers"]["novapaper"]["command"], json!(exe()));
+        assert_eq!(v["mcpServers"]["novapaper"]["env"]["A"], "1");
         assert_eq!(home.sync()[0].status, Status::Registered);
+    }
+
+    #[test]
+    fn the_entry_from_before_the_renaming_moves_to_the_new_name() {
+        let home = Home::new();
+        let f = home.claude();
+        let old = r#"{"command":"/Applications/Quire.app/Contents/MacOS/quire","args":["--mcp-attach"],"env":{"A":"1"}}"#;
+        std::fs::write(
+            &f,
+            format!(r#"{{"mcpServers":{{"a":{{"command":"x"}},"quire":{old},"z":2}},"b":3}}"#),
+        )
+        .unwrap();
+        assert_eq!(home.sync()[0].status, Status::Updated);
+        let v = parsed(&f);
+        assert!(v["mcpServers"].get("quire").is_none());
+        assert_eq!(v["mcpServers"]["novapaper"]["command"], json!(exe()));
+        assert_eq!(v["mcpServers"]["novapaper"]["env"]["A"], "1");
+        assert_eq!((&v["mcpServers"]["z"], &v["b"]), (&json!(2), &json!(3)));
+        assert_eq!(home.sync()[0].status, Status::Registered);
+
+        // Both names (the old app ran again): only the new one stays.
+        let ours = entry(&exe(), Flavor::ClaudeCode);
+        std::fs::write(
+            &f,
+            format!(r#"{{"mcpServers":{{"novapaper":{ours},"quire":{old}}}}}"#),
+        )
+        .unwrap();
+        assert_eq!(home.sync()[0].status, Status::Updated);
+        assert_eq!(parsed(&f), json!({ "mcpServers": { "novapaper": ours } }));
+
+        // The user's own entry of the old name stays next to ours.
+        let own = r#"{"mcpServers":{"quire":{"command":"/x/quire","args":["--mcp"]}}}"#;
+        std::fs::write(&f, own).unwrap();
+        assert_eq!(home.sync()[0].status, Status::Added);
+        let v = parsed(&f);
+        assert_eq!(v["mcpServers"]["quire"]["args"], json!(["--mcp"]));
+        assert!(v["mcpServers"]["novapaper"].is_object());
     }
 
     #[test]
@@ -851,7 +929,7 @@ mod tests {
         assert_eq!(register_file(&f, &ours, false, &mut hook), Status::Added);
         let v = parsed(&f);
         assert_eq!(v["n"], 1);
-        assert!(v["mcpServers"]["quire"].is_object());
+        assert!(v["mcpServers"]["novapaper"].is_object());
         std::fs::write(&f, r#"{"n":0}"#).unwrap();
         let mut k = 0;
         let mut always = || {
@@ -894,7 +972,7 @@ mod tests {
         std::fs::write(home.claude(), r#"{"x":1,"mcpServers":{"a":1}}"#).unwrap();
         let c = home.desktop();
         std::fs::create_dir_all(&c.marker).unwrap();
-        let custom = r#"{"mcpServers":{"quire":{"command":"u","args":["--mcp"]}}}"#;
+        let custom = r#"{"mcpServers":{"novapaper":{"command":"u","args":["--mcp"]}}}"#;
         std::fs::write(&c.file, custom).unwrap();
         assert_eq!(home.sync()[0].status, Status::Added);
         home.set_auto_register(false);
@@ -916,15 +994,15 @@ mod tests {
         let e = serde_json::to_string(&ours).unwrap();
         for (before, after) in [
             (
-                format!(r#"{{"mcpServers":{{"quire":{e}}}}}"#),
+                format!(r#"{{"mcpServers":{{"novapaper":{e}}}}}"#),
                 r#"{"mcpServers":{}}"#,
             ),
             (
-                format!(r#"{{"mcpServers":{{"quire":{e},"b":2}}}}"#),
+                format!(r#"{{"mcpServers":{{"novapaper":{e},"b":2}}}}"#),
                 r#"{"mcpServers":{"b":2}}"#,
             ),
             (
-                format!(r#"{{"mcpServers":{{"a":1, "quire":{e}}}}}"#),
+                format!(r#"{{"mcpServers":{{"a":1, "novapaper":{e}}}}}"#),
                 r#"{"mcpServers":{"a":1}}"#,
             ),
         ] {
@@ -948,19 +1026,19 @@ mod tests {
     fn blocked_runs() {
         assert_eq!(blocked_reason(&exe()), None);
         assert_eq!(
-            blocked_reason(Path::new("C:\\Program Files\\Quire\\quire.exe")),
+            blocked_reason(Path::new("C:\\Program Files\\Novapaper\\novapaper.exe")),
             None
         );
         for p in [
             "/Users/a/quire/target/debug/quire",
-            "/Users/a/quire/target/release/bundle/macos/Quire.app/Contents/MacOS/quire",
-            "/Volumes/Quire/Quire.app/Contents/MacOS/quire",
-            "/private/var/folders/x/AppTranslocation/1/d/Quire.app/Contents/MacOS/quire",
-            "C:\\src\\target\\release\\quire.exe",
+            "/Users/a/quire/target/release/bundle/macos/Novapaper.app/Contents/MacOS/novapaper",
+            "/Volumes/Novapaper/Novapaper.app/Contents/MacOS/novapaper",
+            "/private/var/folders/x/AppTranslocation/1/d/Novapaper.app/Contents/MacOS/novapaper",
+            "C:\\src\\target\\release\\novapaper.exe",
         ] {
             assert!(blocked_reason(Path::new(p)).is_some(), "{p}");
         }
-        assert!(is_quire_exe("C:\\Program Files\\Quire\\Quire.EXE"));
-        assert!(!is_quire_exe("/usr/bin/quirex"));
+        assert!(is_our_exe("C:\\Program Files\\Novapaper\\Novapaper.EXE"));
+        assert!(!is_our_exe("/usr/bin/novapaperx"));
     }
 }

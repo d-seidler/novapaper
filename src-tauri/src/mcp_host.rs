@@ -1,4 +1,4 @@
-//! Quire's side of the MCP server: implements `QuireHost` on top of the open
+//! Novapaper's side of the MCP server: implements `QuireHost` on top of the open
 //! session and forwards edits to the editor in the frontend (event
 //! `host-request`, answered with the command `host_reply`).
 
@@ -41,7 +41,7 @@ struct Target {
 impl Target {
     fn require_open(self) -> HostResult<Self> {
         if self.kind == TargetKind::None {
-            Err("In Quire ist kein Projekt geöffnet.".into())
+            Err("In Novapaper ist kein Projekt geöffnet.".into())
         } else {
             Ok(self)
         }
@@ -105,12 +105,14 @@ enum HostRequest {
         old_string: String,
         new_string: String,
         replace_all: bool,
+        client: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     Write {
         id: u64,
         path: String,
         text: String,
+        client: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     Reveal {
@@ -131,6 +133,7 @@ enum HostRequest {
         quote: String,
         text: String,
         reply_to: Option<String>,
+        client: Option<String>,
     },
 }
 
@@ -187,7 +190,7 @@ impl Bridge {
             },
         ) {
             self.pending.lock().remove(&id);
-            return Err(format!("Quire-Fenster nicht erreichbar: {e}"));
+            return Err(format!("Novapaper-Fenster nicht erreichbar: {e}"));
         }
         drop(current);
         let reply = rx.recv_timeout(REPLY_TIMEOUT);
@@ -195,8 +198,9 @@ impl Bridge {
         if *self.target.lock() != target {
             return Err("Das Projekt wurde gewechselt.".into());
         }
-        let reply = reply
-            .map_err(|_| "Quire hat nicht rechtzeitig geantwortet (Fenster offen?)".to_string())?;
+        let reply = reply.map_err(|_| {
+            "Novapaper hat nicht rechtzeitig geantwortet (Fenster offen?)".to_string()
+        })?;
         if reply.ok {
             Ok(reply)
         } else {
@@ -229,8 +233,12 @@ impl TauriHost {
         make: impl FnOnce(u64) -> HostRequest,
     ) -> HostResult<T> {
         let reply = self.bridge.ask(&self.app, target, make)?;
-        serde_json::from_value(reply.data.ok_or("Quire hat keine Daten zurückgegeben.")?)
-            .map_err(|e| format!("Ungültige Quire-Antwort: {e}"))
+        serde_json::from_value(
+            reply
+                .data
+                .ok_or("Novapaper hat keine Daten zurückgegeben.")?,
+        )
+        .map_err(|e| format!("Ungültige Novapaper-Antwort: {e}"))
     }
 
     fn with_session<T>(
@@ -245,7 +253,7 @@ impl TauriHost {
         }
         let session = guard
             .as_mut()
-            .ok_or("In Quire ist kein Projekt geöffnet.")?;
+            .ok_or("In Novapaper ist kein Projekt geöffnet.")?;
         f(session)
     }
 }
@@ -360,13 +368,14 @@ impl QuireHost for TauriHost {
             old_string: request.old_string,
             new_string: request.new_string,
             replace_all: request.replace_all,
+            client: request.client,
         })?;
         Ok(EditOutcome {
             replacements: reply.replacements.unwrap_or(0),
         })
     }
 
-    fn write_file(&self, path: &str, text: &str) -> HostResult<()> {
+    fn write_file(&self, path: &str, text: &str, client: Option<&str>) -> HostResult<()> {
         let target = self.target()?;
         self.check_path(target, path)?;
         self.bridge
@@ -374,6 +383,7 @@ impl QuireHost for TauriHost {
                 id,
                 path: path.into(),
                 text: text.into(),
+                client: client.map(Into::into),
             })
             .map(|_| ())
     }
@@ -401,6 +411,7 @@ impl QuireHost for TauriHost {
                 quote: request.quote,
                 text: request.text,
                 reply_to: request.reply_to,
+                client: request.client,
             })?;
         Ok(reply
             .data

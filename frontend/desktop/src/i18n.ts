@@ -3,7 +3,7 @@ import { register } from "@quire/ui/i18n";
 // Desktop-only texts; the editor screen's texts live in @quire/ui/workspace.
 export const t = register("desktop", {
   de: {
-    connectServer: "Mit Quire-Server verbinden …",
+    connectServer: "Mit Novapaper-Server verbinden …",
     serverProjects: "Serverprojekte öffnen …",
     signOutServer: "Vom Server abmelden",
     serverUrl: "Server-URL",
@@ -20,7 +20,7 @@ export const t = register("desktop", {
     serverDisabled: "Dieses Konto ist gesperrt.",
     connect: "Verbinden",
     cancel: "Abbrechen",
-    badServerUrl: "Gib die Adresse des Servers ein, z. B. https://quire.example.org oder http://rechner.intranet:39500.",
+    badServerUrl: "Gib die Adresse des Servers ein, z. B. https://novapaper.example.org oder http://rechner.intranet:39500.",
     badServerToken: "Gib ein Zugangstoken ein (beginnt mit qt_).",
     serverUnauthorized: "Der Server hat das Zugangstoken abgelehnt.",
     serverTokenExpired: "Zugangstoken abgelaufen oder widerrufen",
@@ -45,7 +45,7 @@ export const t = register("desktop", {
     mcpSetup: "MCP-Einrichtung",
   },
   en: {
-    connectServer: "Connect to Quire Server …",
+    connectServer: "Connect to Novapaper Server …",
     serverProjects: "Open server projects …",
     signOutServer: "Sign out of server",
     serverUrl: "Server URL",
@@ -62,7 +62,7 @@ export const t = register("desktop", {
     serverDisabled: "This account is disabled.",
     connect: "Connect",
     cancel: "Cancel",
-    badServerUrl: "Enter the server address, e.g. https://quire.example.org or http://host.intranet:39500.",
+    badServerUrl: "Enter the server address, e.g. https://novapaper.example.org or http://host.intranet:39500.",
     badServerToken: "Enter an access token (starts with qt_).",
     serverUnauthorized: "The server rejected the access token.",
     serverTokenExpired: "Access token expired or revoked",

@@ -1,4 +1,4 @@
-quire.example.org {
+novapaper.example.org {
 	reverse_proxy /api/v1/events 127.0.0.1:39500 {
 		flush_interval -1
 	}

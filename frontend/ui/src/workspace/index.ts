@@ -26,12 +26,11 @@
 import "./workspace.css";
 import type { Backend } from "../api/backend";
 import { openExternal } from "../api/opener";
-import type { CompileOutcome, HostRequest, Pos, ProjectInfo, ReviewCount } from "../api/types";
+import type { CompileOutcome, HostRequest, PdfPoint, Pos, ProjectInfo, ReviewCount } from "../api/types";
 import { Bus } from "../bus";
 import { createChatPanel, type ChatApi, type ChatHandle } from "../chat";
 import type { Collab, DocProvider } from "../collab/client";
 import {
-  AI_USER,
   canEdit,
   canReview,
   isTracking,
@@ -48,6 +47,9 @@ import { iconLabel } from "../icons";
 import { createLogsPanel, type LogsHandle } from "../logs";
 import { createNotificationBell, type BellHandle, type Notification, type NotifyApi } from "../notify";
 import { createOutline, type OutlineHandle } from "../outline";
+import { createPdfWindow } from "../pdf-window";
+import { dragToUndock, type ScreenPoint } from "../pdf-window/drag";
+import { t as windowText } from "../pdf-window/i18n";
 import { createPreview, type PreviewHandle } from "../preview";
 import { countReviewItems } from "../review";
 import { createReviewMargin, type ReviewMarginHandle } from "../review/margin";
@@ -216,8 +218,11 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
   };
 
   const rail: RailPanel[] = ["files", "search", ...(options.chat ? (["chat"] as const) : []), "help"];
+  /** Phones and tablets have no windows to put side by side. */
+  const canDetach = !globalThis.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
   const shell = createShell(container, {
     bus,
+    onPdfWindow: canDetach ? () => detachPdf() : undefined,
     rail: rail.map((name) => ({ name, title: railTitle(name) })),
     storageKey: options.storageKey ?? "quire.shell",
   });
@@ -282,13 +287,66 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
   let destroyed = false;
   const viewer = createViewer(viewerHost, backend, bus);
   pdfBar.append(viewer.toolbar);
+  // ---- PDF in its own window (view mode "window") ----
+  let pdfVersion: number | null = null;
+  const pdfWindow = createPdfWindow({
+    backend,
+    onClick(point) {
+      bus.emit("pdf-click", { point });
+      pdfWindow.focusMain();
+    },
+    onExport: () => void exportPdf().catch(reportError),
+    onStatus: setStatus,
+    onClosed(anchor, error) {
+      if (destroyed) return;
+      if (shell.viewMode() === "window") shell.setViewMode(dockTo);
+      if (error) setStatus(() => windowText("failed", { error: error instanceof Error ? error.message : String(error) }), "error");
+      // Catch up on what was compiled meanwhile and go on reading at the same place.
+      if (pdfVersion !== null) void viewer.reload(pdfVersion).then(() => anchor && !destroyed && viewer.setAnchor(anchor));
+    },
+  });
+  const pdfTitle = () => windowText("windowTitle", { name: projectName.textContent || "Novapaper" });
+  /** View mode after docking: the one the PDF was taken from. */
+  let dockTo: "both" | "pdf" = "both";
+  function detachPdf(at?: ScreenPoint) {
+    if (!pdfWindow.open(pdfTitle(), pdfVersion, viewer.anchor(), at)) {
+      return setStatus(() => windowText("blocked"), "error");
+    }
+    if (shell.viewMode() !== "window") dockTo = shell.viewMode() === "pdf" ? "pdf" : "both";
+    shell.setViewMode("window");
+  }
+  if (canDetach) cleanups.push(dragToUndock({ bar: pdfBar, pane: slots.pdf, onDrop: detachPdf }));
+  /** Shows a compiled PDF where the PDF currently is. */
+  function showPdf(version: number) {
+    pdfVersion = version;
+    if (pdfWindow.isOpen()) void pdfWindow.reload(version).catch(reportError);
+    else void viewer.reload(version);
+  }
+  const showPoints = (points: PdfPoint[]) => (pdfWindow.isOpen() ? pdfWindow : viewer).showPoints(points);
+  let wasDetached = false;
+  cleanups.push(
+    shell.onLayoutChange(() => {
+      const detached = shell.viewMode() === "window";
+      if (detached === wasDetached) return;
+      wasDetached = detached;
+      // The PDF bar is hidden with its column: the logs button moves to the status line.
+      if (detached) slots.status.prepend(logsBtn);
+      else {
+        pdfBar.prepend(logsBtn);
+        pdfWindow.close();
+      }
+      shell.setMenu(buildMenu());
+    }),
+  );
+  // The window belongs to this page: closing or reloading the page takes it along.
+  listen("pagehide", () => pdfWindow.close());
   slots.editor.id = "editor";
   const editor = createEditor(slots.editor, backend, bus, {
     docs,
     me,
     role,
     aiAsSuggestion: () => load("quire.kiAlsVorschlag") !== "nein",
-    onAiEdit: (_path, summary) => void historyApi()?.note(AI_USER.name, summary).catch(() => {}),
+    onAiEdit: (_path, summary, author) => void historyApi()?.note(author.name, summary).catch(() => {}),
   });
   const sidebarHost = el("div", { id: "sidebar" });
   slots.panel("files").append(sidebarHost);
@@ -425,7 +483,7 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
     logsCount.textContent = errors ? String(errors) : warnings ? String(warnings) : "";
     logsCount.dataset.kind = errors ? "error" : warnings ? "warning" : "";
     logsCount.hidden = !errors && !warnings;
-    if (outcome.ok) void viewer.reload(outcome.pdfVersion);
+    if (outcome.ok) showPdf(outcome.pdfVersion);
     setStatus(...describe(outcome));
     refreshOutline();
   }
@@ -555,14 +613,14 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
   on("preview-file", ({ path }) => void preview.show(path));
   on("forward-sync", async ({ path, pos }) => {
     const points = await backend.jumpFromCursor(path, pos);
-    if (points.length) viewer.showPoints(points);
+    if (points.length) showPoints(points);
     else setStatus(() => t("noPdfLocation"));
   });
   on("pdf-click", async ({ point }) => {
     const target = await backend.jumpFromClick(point);
     if (!target) return;
     if (target.kind === "source") await editor.open(target.location.path, target.location.pos);
-    else if (target.kind === "position") viewer.showPoints([target.point]);
+    else if (target.kind === "position") showPoints([target.point]);
     else await openExternal(target.url);
   });
   on("set-main", async ({ path }) => {
@@ -730,6 +788,14 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
       },
       { id: "toggle-review", section: "view", label: t("showReview"), run: () => bus.emit("toggle-review", {}), disabled: () => !margin },
       { id: "toggle-logs", section: "view", label: t("showLogs"), run: () => shell.setLogsVisible(!shell.logsVisible()) },
+      ...(canDetach
+        ? [{
+            id: "pdf-window",
+            section: "view" as const,
+            label: t(pdfWindow.isOpen() ? "dockPdf" : "detachPdf"),
+            run: () => (pdfWindow.isOpen() ? pdfWindow.close() : detachPdf()),
+          }]
+        : []),
       { id: "reset-layout", section: "view", label: t("resetLayout"), run: () => shell.resetLayout?.() },
       { id: "lang-de", section: "settings", label: t("langDe"), run: () => setLocale("de"), disabled: () => getLocale() === "de" },
       { id: "lang-en", section: "settings", label: t("langEn"), run: () => setLocale("en"), disabled: () => getLocale() === "en" },
@@ -751,6 +817,7 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
     editor.relabel();
     sidebar.relabel();
     viewer.relabel();
+    pdfWindow.relabel();
     preview.relabel();
     help.relabel();
     history?.relabel();
@@ -803,7 +870,7 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
       outlineTexts.clear();
       const name = view.name ?? info.root.split(/[\\/]/).pop() ?? "";
       handle.setProjectName(name, view.tooltip ?? info.root);
-      document.title = view.title ?? `${name} – Quire`;
+      document.title = view.title ?? `${name} – Novapaper`;
       await reconnect();
       await editor.open(info.main);
       if (view.compile && !compiled) void backend.compile().then(showOutcome).catch(reportError);
@@ -817,6 +884,7 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
       named = true;
       projectName.textContent = name;
       projectName.title = tooltip ?? name;
+      pdfWindow.setTitle(pdfTitle());
     },
     reconnect,
     refreshRole() {
@@ -836,6 +904,7 @@ export function mountWorkspace(container: HTMLElement, options: WorkspaceOptions
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      pdfWindow.close();
       if (reviewSummaryTimer) clearTimeout(reviewSummaryTimer);
       unwatch();
       for (const fn of cleanups.splice(0)) fn();

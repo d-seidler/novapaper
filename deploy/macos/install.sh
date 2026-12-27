@@ -4,8 +4,8 @@ set -euo pipefail
     echo "Run as the Homebrew owner on Apple Silicon macOS" >&2; exit 1;
 }
 url=${1:?Usage: [CADDY_TLS=internal|"CERT KEY"] bash deploy/macos/install.sh https://machine.tailnet.ts.net|http://host.intranet:39500 [binary web-directory]}
-# CADDY_TLS: Caddy serves https://… in front of Quire, with its own certificate authority
-# ("internal") or the given certificate and key files; Quire listens on loopback only.
+# CADDY_TLS: Caddy serves https://… in front of Novapaper, with its own certificate authority
+# ("internal") or the given certificate and key files; Novapaper listens on loopback only.
 caddy_tls=${CADDY_TLS:-}
 if [[ -n $caddy_tls ]]; then
     [[ $url =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && ( $# == 1 || $# == 3 ) ]]

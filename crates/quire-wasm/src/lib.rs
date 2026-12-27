@@ -1,4 +1,4 @@
-//! Quire's Typst compiler for the browser, run inside a Web Worker
+//! Novapaper's Typst compiler for the browser, run inside a Web Worker
 //! (`frontend/web/src/compile/worker.ts`). Built by `scripts/build-wasm.sh` with
 //! `wasm-bindgen --target web` into `frontend/web/src/compile/pkg/` (not in Git).
 //!

@@ -31,6 +31,7 @@ mod local;
 pub mod mcp_bridge;
 mod mcp_host;
 mod mcp_register;
+mod pdf_window;
 mod share;
 
 struct Session {
@@ -462,6 +463,7 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_window_event(pdf_window::on_window_event)
         .invoke_handler(tauri::generate_handler![
             open_project,
             debug_log,
@@ -503,6 +505,8 @@ pub fn run() {
             local::doc_state_read,
             local::doc_state_write,
             local::review_summary,
+            pdf_window::pdf_window_open,
+            pdf_window::pdf_window_action,
         ])
         .run(tauri::generate_context!())
         .expect("Tauri-App konnte nicht gestartet werden");

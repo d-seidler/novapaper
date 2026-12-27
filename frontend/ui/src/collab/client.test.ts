@@ -15,7 +15,7 @@ describe("local documents", () => {
     await doc.flush();
     docs.release("main.typ");
 
-    // Edited outside Quire while closed: the file wins, the comment stays on "Welt".
+    // Edited outside Novapaper while closed: the file wins, the comment stays on "Welt".
     await backend.writeFile("main.typ", "Na, Hallo Welt\n");
     doc = docs.open("main.typ");
     await doc.ready;

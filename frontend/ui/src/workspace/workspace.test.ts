@@ -10,7 +10,8 @@ import { createShareDialog, type ShareApi } from "../share";
 // Heavy modules (CodeMirror, PDF.js, file tree) are replaced by small stubs: these tests are
 // about how the workspace wires its options.
 const stubs = vi.hoisted(() => {
-  const state = { suggesting: false, opened: [] as string[], focused: [] as string[], marginOptions: null as unknown };
+  const pdf = { open: true, reloads: [] as number[], anchors: [] as unknown[], windowReloads: [] as number[], closed: 0, options: null as unknown };
+  const state = { pdf, suggesting: false, opened: [] as string[], focused: [] as string[], marginOptions: null as unknown };
   const handle = () => ({
     destroy() {},
     hide() {},
@@ -49,7 +50,35 @@ vi.mock("../editor", () => ({
     isDirty: () => false,
   }),
 }));
-vi.mock("../viewer", () => ({ createViewer: () => ({ ...stubs.handle(), toolbar: document.createElement("div") }) }));
+vi.mock("../viewer", () => ({
+  createViewer: () => ({
+    ...stubs.handle(),
+    toolbar: document.createElement("div"),
+    reload: async (v: number) => void stubs.state.pdf.reloads.push(v),
+    anchor: () => ({ page: 1, offset: 0 }),
+    setAnchor: (a: unknown) => void stubs.state.pdf.anchors.push(a),
+  }),
+}));
+vi.mock("../pdf-window", () => ({
+  createPdfWindow: (options: { onClosed(anchor: unknown): void }) => {
+    const pdf = stubs.state.pdf;
+    pdf.options = options;
+    let open = false;
+    return {
+      ...stubs.handle(),
+      isOpen: () => open,
+      open: () => (open = pdf.open),
+      close() {
+        if (!open) return;
+        open = false;
+        pdf.closed++;
+        options.onClosed({ page: 4, offset: 0.5 });
+      },
+      reload: async (v: number) => void pdf.windowReloads.push(v),
+      setTitle() {},
+    };
+  },
+}));
 vi.mock("../sidebar", () => ({ createSidebar: () => stubs.handle() }));
 vi.mock("../preview", () => ({ createPreview: () => stubs.handle() }));
 vi.mock("../help", () => ({ createHelp: () => stubs.handle() }));
@@ -147,6 +176,7 @@ beforeEach(() => {
   stubs.state.suggesting = false;
   stubs.state.opened = [];
   stubs.state.focused = [];
+  Object.assign(stubs.state.pdf, { open: true, reloads: [], anchors: [], windowReloads: [], closed: 0 });
   role = "edit";
   root = document.createElement("div");
   document.body.append(root);
@@ -244,6 +274,47 @@ describe("workspace options", () => {
     mount();
     root.querySelector<HTMLButtonElement>(".suggest-toggle")!.click();
     expect(stubs.state.suggesting).toBe(true);
+  });
+});
+
+describe("PDF window", () => {
+  const outcome = (pdfVersion: number) => ({ ok: true, pdfVersion, pageCount: 1, durationMs: 1, diagnostics: [] }) as never;
+  const windowButton = () => root.querySelector<HTMLButtonElement>('.qs-mode[data-mode="window"]')!;
+
+  it("shows compiled PDFs in the window and goes on in the workspace after closing", async () => {
+    let compiled: (o: never) => void = () => {};
+    const w = mount({ backend: { ...backend(), onCompiled: (cb: never) => ((compiled = cb), () => {}) } as Backend });
+    const pdf = stubs.state.pdf;
+    compiled(outcome(1));
+    windowButton().click();
+    expect(w.shell.viewMode()).toBe("window");
+    expect(root.querySelector(".qs-status .logs-btn")).not.toBeNull();
+    compiled(outcome(2));
+    expect([pdf.reloads, pdf.windowReloads]).toEqual([[1], [2]]);
+    // "Both" brings the PDF back: newest version, same place.
+    w.shell.setViewMode("both");
+    await flush();
+    expect(pdf.closed).toBe(1);
+    expect(pdf.reloads).toEqual([1, 2]);
+    expect(pdf.anchors).toEqual([{ page: 4, offset: 0.5 }]);
+    expect(root.querySelector(".pdf-bar")!.firstElementChild!.classList.contains("logs-btn")).toBe(true);
+  });
+
+  it("stays as it is when the popup is blocked", () => {
+    const w = mount();
+    stubs.state.pdf.open = false;
+    windowButton().click();
+    expect(w.shell.viewMode()).toBe("both");
+    expect(root.querySelector("#status")!.textContent).toMatch(/Pop-ups|pop-ups/);
+  });
+
+  it("returns to both columns when the window is closed, and closes it with the workspace", () => {
+    const w = mount();
+    windowButton().click();
+    (stubs.state.pdf.options as { onClosed(a: null): void }).onClosed(null);
+    expect(w.shell.viewMode()).toBe("both");
+    w.destroy();
+    expect(stubs.state.pdf.closed).toBe(1);
   });
 });
 

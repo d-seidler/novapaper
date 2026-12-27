@@ -1,4 +1,4 @@
-//! Project history of Quire (Overleaf-like "History"): automatic snapshots and
+//! Project history of Novapaper (Overleaf-like "History"): automatic snapshots and
 //! named versions, stored in a shadow Git repository.
 //!
 //! CONTRACT (fixed, do not change signatures or serialized field names).
@@ -150,7 +150,7 @@ impl History {
 
     /// Records the current state of the work tree. Returns None if nothing
     /// changed since the last snapshot. `authors` are display names (may be
-    /// empty, then "Quire" is used); they are stored as `Quire-Author: <name>`
+    /// empty, then "Novapaper" is used); they are stored as `Quire-Author: <name>`
     /// trailers and come back in [`Version::authors`]. `message` may be empty
     /// (then a German default like "Automatische Sicherung" is used).
     pub fn snapshot(&self, message: &str, authors: &[String]) -> HistoryResult<Option<Version>> {
@@ -569,9 +569,9 @@ impl History {
 
     fn write_excludes(&self, large: &[String]) -> HistoryResult<()> {
         let mut content =
-            String::from("# Quire: never part of the history\n.quire/\n.git/\n.worktrees/\n");
+            String::from("# Novapaper: never part of the history\n.quire/\n.git/\n.worktrees/\n");
         if !large.is_empty() {
-            content.push_str("# Quire: larger than MAX_FILE_BYTES\n");
+            content.push_str("# Novapaper: larger than MAX_FILE_BYTES\n");
             for path in large {
                 content.push('/');
                 content.push_str(&escape_pattern(path));
@@ -594,7 +594,7 @@ impl History {
 }
 
 const DEFAULT_MESSAGE: &str = "Automatische Sicherung";
-const DEFAULT_AUTHOR: &str = "Quire";
+const DEFAULT_AUTHOR: &str = "Novapaper";
 const AUTHOR_TRAILER: &str = "Quire-Author: ";
 const LABEL_PREFIX: &str = "quire-label-";
 /// Directory names never part of a snapshot (at any depth).
@@ -619,7 +619,7 @@ struct Change {
 fn base_command() -> Command {
     let mut command = Command::new("git");
     for config in [
-        "user.name=Quire",
+        "user.name=Novapaper",
         "user.email=quire@localhost",
         "core.quotepath=false",
         "core.autocrlf=false",

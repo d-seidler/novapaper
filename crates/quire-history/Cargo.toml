@@ -3,7 +3,7 @@ name = "quire-history"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Project history of Quire: automatic snapshots and named versions in a shadow Git repository."
+description = "Project history of Novapaper: automatic snapshots and named versions in a shadow Git repository."
 
 [dependencies]
 serde.workspace = true

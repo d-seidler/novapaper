@@ -1,4 +1,4 @@
-//! quire-server: the hosted Quire (accounts, projects, real-time collaboration, web app).
+//! quire-server: the hosted Novapaper (accounts, projects, real-time collaboration, web app).
 //!
 //! CONTRACT (fixed): routes, JSON field names, cookie and header names, the module layout and
 //! the public signatures in `api.rs`, `storage.rs`, `state.rs` and `error.rs`. Change them only

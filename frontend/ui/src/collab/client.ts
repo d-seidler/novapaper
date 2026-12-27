@@ -97,7 +97,7 @@ interface Entry {
 /**
  * Local documents (no server): text saved via `backend.writeFile`, the Yjs
  * state with review data via `backend.writeDocState` (`.quire/collab/`, the
- * same place a cloud server uses). If the file was changed outside Quire, the
+ * same place a cloud server uses). If the file was changed outside Novapaper, the
  * file wins and is applied as a minimal change, so review anchors survive.
  */
 export function createLocalDocs(backend: Backend, me: () => CollabUser, saveDelay = 500): DocProvider {

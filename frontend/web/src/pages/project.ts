@@ -141,7 +141,7 @@ export function renderProject(ctx: PageContext, id: string, options: ProjectPage
 
     const showProject = (p: Project) => {
       workspace.setProjectName(p.name);
-      document.title = `${p.name} – Quire`;
+      document.title = `${p.name} – Novapaper`;
       workspace.refreshRole();
     };
     offs.push(
@@ -159,7 +159,7 @@ export function renderProject(ctx: PageContext, id: string, options: ProjectPage
     const p = wp.project();
     const info = await serverProjectInfo(wp);
     if (left) return;
-    await workspace.attach(info, { name: p.name, title: `${p.name} – Quire`, tooltip: p.name, compile: true });
+    await workspace.attach(info, { name: p.name, title: `${p.name} – Novapaper`, tooltip: p.name, compile: true });
     const query = new URL(ctx.path, "http://x").searchParams;
     const thread = query.get("thread");
     const path = query.get("path");

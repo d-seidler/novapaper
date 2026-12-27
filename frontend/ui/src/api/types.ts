@@ -133,13 +133,13 @@ export interface EditorState {
   open: OpenFile[];
 }
 
-/** Request from an MCP client that the editor must carry out. */
+/** Request from an MCP client that the editor must carry out; `client` is the AI's own name for itself. */
 export type HostRequest =
-  | { id: number; kind: "edit"; path: string; oldString: string; newString: string; replaceAll: boolean }
-  | { id: number; kind: "write"; path: string; text: string }
+  | { id: number; kind: "edit"; path: string; oldString: string; newString: string; replaceAll: boolean; client?: string | null }
+  | { id: number; kind: "write"; path: string; text: string; client?: string | null }
   | { id: number; kind: "reveal"; path: string; line: number; showPdf: boolean }
   | { id: number; kind: "review"; path: string }
-  | { id: number; kind: "comment"; path: string; quote: string; text: string; replyTo: string | null };
+  | { id: number; kind: "comment"; path: string; quote: string; text: string; replyTo: string | null; client?: string | null };
 
 export type HostReply = { ok: true; replacements?: number; data?: unknown } | { ok: false; error: string };
 

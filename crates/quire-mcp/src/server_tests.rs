@@ -140,12 +140,16 @@ impl QuireHost for Fake {
             replacements: if request.replace_all { 3 } else { 1 },
         })
     }
-    fn write_file(&self, path: &str, text: &str) -> HostResult<()> {
-        self.log(format!("write_file {path} {}", text.len()))
+    fn write_file(&self, path: &str, text: &str, client: Option<&str>) -> HostResult<()> {
+        self.log(format!("write_file {path} {} {client:?}", text.len()))
     }
     fn reveal(&self, path: &str, line: u32, show_pdf: bool) -> HostResult<()> {
         self.log(format!("reveal {path} {line} {show_pdf}"))
     }
+}
+
+fn client() -> Client {
+    Client(Some("Codex".into()))
 }
 
 fn server(fake: Fake) -> (QuireServer, Arc<Fake>) {
@@ -250,7 +254,7 @@ async fn host_errors_are_tool_errors() {
         replace_all: None,
     };
     assert_eq!(
-        out(s.edit_file(Parameters(edit)).await, true),
+        out(s.edit_file(client(), Parameters(edit)).await, true),
         "Kein Projekt geöffnet."
     );
     let write = WriteFileArgs {
@@ -258,7 +262,7 @@ async fn host_errors_are_tool_errors() {
         content: "x".into(),
     };
     assert_eq!(
-        out(s.write_file(Parameters(write)).await, true),
+        out(s.write_file(client(), Parameters(write)).await, true),
         "Kein Projekt geöffnet."
     );
     let reveal = RevealArgs {
@@ -497,18 +501,21 @@ async fn edit_file_validates_and_reports() {
         })
     };
     assert!(
-        out(s.edit_file(edit("", "neu", None)).await, true)
+        out(s.edit_file(client(), edit("", "neu", None)).await, true)
             .contains("für neue Dateien write_file verwenden")
     );
-    assert!(out(s.edit_file(edit("a", "a", None)).await, true).contains("gleich"));
+    assert!(out(s.edit_file(client(), edit("a", "a", None)).await, true).contains("gleich"));
     assert!(calls(&fake).is_empty());
 
     assert_eq!(
-        out(s.edit_file(edit("a", "b", None)).await, false),
+        out(s.edit_file(client(), edit("a", "b", None)).await, false),
         "1 Ersetzung in kap/a.typ"
     );
     assert_eq!(
-        out(s.edit_file(edit("a", "b", Some(true))).await, false),
+        out(
+            s.edit_file(client(), edit("a", "b", Some(true))).await,
+            false
+        ),
         "3 Ersetzungen in kap/a.typ"
     );
     let c = calls(&fake);
@@ -516,6 +523,7 @@ async fn edit_file_validates_and_reports() {
         c[0].contains("replace_all: false") && c[1].contains("replace_all: true"),
         "{c:?}"
     );
+    assert!(c[0].contains(r#"client: Some("Codex")"#), "{c:?}");
 }
 
 #[tokio::test]
@@ -526,10 +534,10 @@ async fn write_file_counts_lines() {
         content: "a\nb\nc\n".into(),
     };
     assert_eq!(
-        out(s.write_file(Parameters(args)).await, false),
+        out(s.write_file(client(), Parameters(args)).await, false),
         "neu.typ geschrieben (3 Zeilen)"
     );
-    assert_eq!(calls(&fake), ["write_file neu.typ 6"]);
+    assert_eq!(calls(&fake), [r#"write_file neu.typ 6 Some("Codex")"#]);
 }
 
 #[tokio::test]

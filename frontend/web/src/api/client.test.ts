@@ -33,7 +33,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("createApiClient", () => {
   it("uses a Bearer token and omits credentials and CSRF on an absolute base", async () => {
     const calls = fakeFetch(json(auth), new Response(null, { status: 204 }));
-    const base = "https://quire.example/api/v1";
+    const base = "https://novapaper.example/api/v1";
     const api = createApiClient(base, { token: "qt_desktop" });
     await api.me();
     await api.deleteProject("p 1");

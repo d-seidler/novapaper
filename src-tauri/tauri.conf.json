@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Quire",
-  "version": "0.1.2",
+  "productName": "Novapaper",
+  "mainBinaryName": "novapaper",
+  "version": "0.1.3",
   "identifier": "de.dese.quire",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -12,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "Quire",
+        "title": "Novapaper",
         "width": 1400,
         "height": 900,
         "minWidth": 800,
@@ -24,6 +25,7 @@
       "csp": "default-src 'self'; connect-src 'self' ipc: https: wss: http: ws:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:",
       "capabilities": [
         "default",
+        "pdf-window",
         {
           "identifier": "server-project-title",
           "windows": ["main"],
@@ -48,6 +50,12 @@
     "macOS": {
       "signingIdentity": "-",
       "minimumSystemVersion": "11.0"
+    },
+    "linux": {
+      "deb": {
+        "conflicts": ["quire"],
+        "replaces": ["quire"]
+      }
     },
     "category": "public.app-category.productivity",
     "shortDescription": "Schreibumgebung für Typst"

@@ -81,12 +81,12 @@ export interface EditorHandle {
   /**
    * Exact-text replacement (MCP edit_file) by the AI: opens the file if needed,
    * replaces `oldString` (must be unique unless `replaceAll`) as one undoable
-   * change, recorded as suggestion of AI_USER (unless turned off), returns the
+   * change, recorded as suggestion of `author` (default AI_USER; unless turned off), returns the
    * number of replacements. Throws an Error with a German message.
    */
-  applyEdit(path: string, oldString: string, newString: string, replaceAll: boolean): Promise<number>;
+  applyEdit(path: string, oldString: string, newString: string, replaceAll: boolean, author?: CollabUser): Promise<number>;
   /** Replaces the whole text of a file by the AI (creates it if missing). */
-  writeText(path: string, text: string): Promise<void>;
+  writeText(path: string, text: string, author?: CollabUser): Promise<void>;
   /** Review data of a tab (active one without `path`), null without review module. */
   reviewStore(path?: string): ReviewStore | null;
   suggesting(): boolean;
@@ -112,7 +112,7 @@ export interface EditorOptions {
   /** AI edits become suggestions (default true). */
   aiAsSuggestion: () => boolean;
   /** After an AI edit was applied (history note, status). */
-  onAiEdit?: (path: string, summary: string) => void;
+  onAiEdit?: (path: string, summary: string, author: CollabUser) => void;
 }
 
 /** Debounce between a change and backend.updateBuffer. */
@@ -616,7 +616,12 @@ export function createEditor(
   }
 
   /** AI changes: one undo step, recorded as AI suggestion, shown and persisted. */
-  async function applyAiChanges(tab: Tab, changes: { from: number; to: number; insert: string }[], summary: string) {
+  async function applyAiChanges(
+    tab: Tab,
+    changes: { from: number; to: number; insert: string }[],
+    summary: string,
+    author: CollabUser,
+  ) {
     if (!canReview(opts.role())) throw new Error(t("readOnly"));
     activate(tab.path);
     if (changes.length) {
@@ -625,7 +630,7 @@ export function createEditor(
       tab.view.dispatch({
         changes: tab.view.state.changes(changes),
         userEvent: "input.mcp",
-        annotations: [reviewAuthor.of(AI_USER), forceSuggest.of(opts.aiAsSuggestion())],
+        annotations: [reviewAuthor.of(author), forceSuggest.of(opts.aiAsSuggestion())],
         effects: EditorView.scrollIntoView(first, { y: "center" }),
       });
       tab.undo.stopCapturing();
@@ -636,7 +641,7 @@ export function createEditor(
     } catch {
       throw new Error(t("saveError", { path: tab.path }));
     }
-    opts.onAiEdit?.(tab.path, summary);
+    opts.onAiEdit?.(tab.path, summary, author);
   }
 
   // --- handle ------------------------------------------------------------------
@@ -721,7 +726,7 @@ export function createEditor(
       }
     },
 
-    async applyEdit(path, oldString, newString, replaceAll) {
+    async applyEdit(path, oldString, newString, replaceAll, author = AI_USER) {
       if (!oldString) throw new Error(t("emptySearch"));
       const tab = await loadForMcp(path);
       const hits = occurrences(tab.view.state.doc.toString(), oldString);
@@ -733,11 +738,12 @@ export function createEditor(
         tab,
         hits.map((from) => ({ from, to: from + oldString.length, insert: newString })),
         `edit_file ${path} (${hits.length}×)`,
+        author,
       );
       return hits.length;
     },
 
-    async writeText(path, text) {
+    async writeText(path, text, author = AI_USER) {
       let tab = tabs.get(path) ?? (await pendingOpens.get(path)?.catch(() => null)) ?? null;
       if (!tab) {
         try {
@@ -752,7 +758,7 @@ export function createEditor(
         tab = await loadForMcp(path);
       }
       const current = tab.view.state.doc.toString();
-      await applyAiChanges(tab, current === text ? [] : [minimalChange(current, text)], `write_file ${path}`);
+      await applyAiChanges(tab, current === text ? [] : [minimalChange(current, text)], `write_file ${path}`, author);
     },
 
     reviewStore(path) {

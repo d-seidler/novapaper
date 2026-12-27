@@ -19,6 +19,7 @@ import {
   restoreAnchor,
   scrollToShow,
   stepZoom,
+  type Anchor,
   type Span,
 } from "./geometry";
 import {
@@ -56,6 +57,9 @@ export interface ViewerHandle {
    * of the view (null without PDF). Used by "← Zur Quelle". Wave 4.
    */
   focusPoint(): PdfPoint | null;
+  /** Reading position (top edge of the view), null without PDF; for `setAnchor` of another viewer. */
+  anchor(): Anchor | null;
+  setAnchor(anchor: Anchor): void;
   destroy(): void;
 }
 
@@ -88,7 +92,7 @@ function isCancel(err: unknown): boolean {
   return err instanceof RenderingCancelledException || (err as { name?: string })?.name === "AbortException";
 }
 
-export function createViewer(container: HTMLElement, backend: Backend, bus: Bus): ViewerHandle {
+export function createViewer(container: HTMLElement, backend: Pick<Backend, "pdf">, bus: Bus): ViewerHandle {
   container.replaceChildren();
   container.classList.add("viewer");
 
@@ -701,6 +705,12 @@ export function createViewer(container: HTMLElement, backend: Backend, bus: Bus)
     setZoom: (z) => setZoomAt(z),
     goToPage,
     focusPoint,
+    anchor: () => (pdf && views.length > 0 ? captureAnchor(scroller.scrollTop, ySpans()) : null),
+    setAnchor(anchor) {
+      if (!pdf) return;
+      scroller.scrollTop = restoreAnchor(anchor, ySpans());
+      updatePageLabel();
+    },
     destroy() {
       destroyed = true;
       reloader.stop();

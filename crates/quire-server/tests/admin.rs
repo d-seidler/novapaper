@@ -148,7 +148,10 @@ async fn healthz_static_fallback_and_api_404() {
         let res = http.get(s.url(path)).send().await.unwrap();
         assert_eq!(res.status(), StatusCode::OK, "{path}");
         assert!(
-            res.text().await.unwrap().contains("<title>Quire</title>"),
+            res.text()
+                .await
+                .unwrap()
+                .contains("<title>Novapaper</title>"),
             "{path}"
         );
     }

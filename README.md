@@ -1,10 +1,10 @@
-# Quire
+# Novapaper
 
-Quire ist eine eigenständige Schreibumgebung für Typst: Projektbaum | Editor | PDF in einem Fenster, mit eingebettetem
+Novapaper ist eine eigenständige Schreibumgebung für Typst: Projektbaum | Editor | PDF in einem Fenster, mit eingebettetem
 Typst-Compiler (Live-Kompilieren, Vorwärts- und Rückwärtssuche).
 
-Der Name kommt aus dem Buchbinden: ein *quire* ist eine Lage gefalteter Bogen, aus denen ein Buch
-entsteht.
+Bis Version 0.1.2 hieß die App Quire. Interne Namen sind geblieben (Crates, `quire-server`, der Ordner
+`.quire/` in Projekten, Einstellungen wie `QUIRE_…`), damit Projekte und Server ohne Umstellung weiterlaufen.
 
 - `crates/quire-core`: Projekt-World, Kompilieren, PDF-Export, gemeinsame Vertragstypen
 - `crates/quire-sync`: Editor ⇄ PDF-Sprünge
@@ -21,22 +21,22 @@ Entwickeln: `npm install`, dann `npm run tauri dev` (App) oder `npm run dev:mock
 
 | System | Download | Voraussetzungen |
 |---|---|---|
-| **macOS** | [Quire-macos-universal.dmg](https://github.com/d-seidler/quire/releases/latest/download/Quire-macos-universal.dmg) | macOS 11 oder neuer, Apple Silicon oder Intel |
-| **Windows** | [Quire-windows-x64-setup.exe](https://github.com/d-seidler/quire/releases/latest/download/Quire-windows-x64-setup.exe) · [ohne Installation (ZIP)](https://github.com/d-seidler/quire/releases/latest/download/Quire-windows-x64-portable.zip) | Windows 10 oder 11, 64 Bit, WebView2 |
-| **Linux** | [Quire-linux-x64.AppImage](https://github.com/d-seidler/quire/releases/latest/download/Quire-linux-x64.AppImage) · [.deb](https://github.com/d-seidler/quire/releases/latest/download/Quire-linux-x64.deb) | x86-64, glibc 2.35 oder neuer (Ubuntu 22.04+, Debian 12+), WebKitGTK 4.1 |
+| **macOS** | [Novapaper-macos-universal.dmg](https://github.com/d-seidler/novapaper/releases/latest/download/Novapaper-macos-universal.dmg) | macOS 11 oder neuer, Apple Silicon oder Intel |
+| **Windows** | [Novapaper-windows-x64-setup.exe](https://github.com/d-seidler/novapaper/releases/latest/download/Novapaper-windows-x64-setup.exe) · [ohne Installation (ZIP)](https://github.com/d-seidler/novapaper/releases/latest/download/Novapaper-windows-x64-portable.zip) | Windows 10 oder 11, 64 Bit, WebView2 |
+| **Linux** | [Novapaper-linux-x64.AppImage](https://github.com/d-seidler/novapaper/releases/latest/download/Novapaper-linux-x64.AppImage) · [.deb](https://github.com/d-seidler/novapaper/releases/latest/download/Novapaper-linux-x64.deb) | x86-64, glibc 2.35 oder neuer (Ubuntu 22.04+, Debian 12+), WebKitGTK 4.1 |
 
 Die Links zeigen immer auf das neueste Release; ältere Versionen und Release-Texte stehen auf der
-[Release-Seite](https://github.com/d-seidler/quire/releases), die Änderungen in
+[Release-Seite](https://github.com/d-seidler/novapaper/releases), die Änderungen in
 [CHANGELOG.md](CHANGELOG.md). Für den Verlauf muss Git installiert sein.
 
-- **macOS:** DMG öffnen, Quire nach „Programme“ ziehen. Die App ist ad-hoc signiert, nicht
+- **macOS:** DMG öffnen, Novapaper nach „Programme“ ziehen. Die App ist ad-hoc signiert, nicht
   notarisiert: beim ersten Start Rechtsklick → „Öffnen“, oder
-  `xattr -dr com.apple.quarantine /Applications/Quire.app`.
-- **Windows:** Installationsprogramm starten oder ZIP entpacken und `Quire.exe` starten. Warnt
+  `xattr -dr com.apple.quarantine /Applications/Novapaper.app`.
+- **Windows:** Installationsprogramm starten oder ZIP entpacken und `Novapaper.exe` starten. Warnt
   SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“ (nicht signiert).
-- **Linux:** `chmod +x Quire-linux-x64.AppImage` und starten, oder `sudo apt install ./Quire-linux-x64.deb`.
+- **Linux:** `chmod +x Novapaper-linux-x64.AppImage` und starten, oder `sudo apt install ./Novapaper-linux-x64.deb`.
 
-Ein Projekt direkt öffnen: `open -a Quire --args <projektordner>` (macOS) bzw. `quire <projektordner>`.
+Ein Projekt direkt öffnen: `open -a Novapaper --args <projektordner>` (macOS) bzw. `novapaper <projektordner>`.
 
 ## Paket bauen
 
@@ -46,7 +46,7 @@ Lokal (für das eigene System):
 npm run tauri build
 ```
 
-Ergebnis unter macOS in `target/release/bundle/`: `macos/Quire.app` und `dmg/Quire_<version>_aarch64.dmg`
+Ergebnis unter macOS in `target/release/bundle/`: `macos/Novapaper.app` und `dmg/Novapaper_<version>_aarch64.dmg`
 (nur für die eigene Architektur).
 
 Releases für alle drei Systeme baut GitHub Actions (`.github/workflows/release.yml`): Version in
@@ -72,4 +72,4 @@ Die Anleitung beschreibt Einrichtung, Sicherung und Updates für Linux mit Docke
 
 ## Mit Claude zusammenarbeiten (MCP)
 
-Die Desktop-App registriert ihre MCP-Werkzeuge bei Claude Code und Claude Desktop. Starte Claude nach dem ersten Start von Quire neu. Claude kann Dateien lesen, kompilieren, Diagnosen prüfen und Änderungen vorschlagen. Dieselben Werkzeuge funktionieren in lokalen und auf dem Desktop geöffneten Serverprojekten. Im Serverprojekt sehen alle Änderungen live als Vorschläge von „Claude (KI)“. Die Web-App selbst enthält keine KI. [Details zur Zusammenarbeit](docs/zusammenarbeit.md)
+Die Desktop-App registriert ihre MCP-Werkzeuge bei Claude Code und Claude Desktop. Starte Claude nach dem ersten Start von Novapaper neu. Claude kann Dateien lesen, kompilieren, Diagnosen prüfen und Änderungen vorschlagen. Dieselben Werkzeuge funktionieren in lokalen und auf dem Desktop geöffneten Serverprojekten. Im Serverprojekt sehen alle Änderungen live als Vorschläge unter dem Namen der KI, etwa „Claude (KI)“ oder „Codex (KI)“. Die Web-App selbst enthält keine KI. [Details zur Zusammenarbeit](docs/zusammenarbeit.md)

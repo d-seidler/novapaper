@@ -1,4 +1,4 @@
-//! `quire-server`: the hosted Quire.
+//! `quire-server`: the hosted Novapaper.
 //!
 //! CONTRACT (subcommands, wave 1 implements them):
 //! - `quire-server serve [--config <file>] [--bind <addr>] [--public-url <url>]`: runs migrations,
@@ -19,7 +19,7 @@ use quire_server::{AppState, Config, app, db};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Parser)]
-#[command(name = "quire-server", version, about = "The hosted Quire")]
+#[command(name = "quire-server", version, about = "The hosted Novapaper")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -50,7 +50,7 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
     },
-    /// Imports an existing Quire project folder.
+    /// Imports an existing Novapaper project folder.
     Import {
         folder: PathBuf,
         #[arg(long)]

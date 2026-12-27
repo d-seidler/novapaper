@@ -92,7 +92,7 @@ async function setup(role: Project["role"] = "edit", accessToken?: string) {
     jumpFromCursor: vi.fn(async () => []), jumpFromClick: vi.fn(async () => null), autocomplete: vi.fn(async () => null),
   } satisfies CompileClient;
   if (accessToken) vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
-  const base = accessToken ? "https://quire.example/api/v1" : "/api/v1";
+  const base = accessToken ? "https://novapaper.example/api/v1" : "/api/v1";
   opened = await openWebProject({ base, fetch } as unknown as ApiClient, "p", user, {
     accessToken,
     compile: () => worker, WebSocket: Socket as unknown as typeof WebSocket,
@@ -113,7 +113,7 @@ describe("openWebProject", () => {
   it("opens project and file rooms on the remote host with the encoded access token", async () => {
     const { web } = await setup("edit", "qt_a+b");
     web.collab.docs.open(path);
-    const base = "wss://quire.example/api/v1/projects/p/ws/";
+    const base = "wss://novapaper.example/api/v1/projects/p/ws/";
     expect(Socket.instances.map(socket => socket.url)).toEqual([
       base + "project?access_token=qt_a%2Bb",
       base + encodeURIComponent("file:" + path) + "?access_token=qt_a%2Bb",

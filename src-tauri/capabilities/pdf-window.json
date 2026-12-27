@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pdf-window",
+  "description": "Rechte des abgelösten PDF-Fensters: Fenstertitel setzen, Links aus dem PDF im Browser öffnen",
+  "windows": [
+    "pdf-*"
+  ],
+  "permissions": [
+    "core:window:allow-set-title",
+    "opener:allow-open-url"
+  ]
+}

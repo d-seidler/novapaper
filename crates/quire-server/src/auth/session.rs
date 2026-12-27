@@ -344,7 +344,7 @@ mod tests {
     fn session_cookie_uses_only_the_configured_name() {
         let http = Config::default();
         let https = Config {
-            public_url: "https://quire.example".into(),
+            public_url: "https://novapaper.example".into(),
             ..Config::default()
         };
         for (config, name) in [(&http, COOKIE), (&https, SECURE_COOKIE)] {

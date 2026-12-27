@@ -1,5 +1,5 @@
 [Unit]
-Description=Hosted Quire
+Description=Hosted Novapaper
 After=network.target postgresql.service
 
 [Service]

@@ -1,5 +1,5 @@
-//! MCP server of Quire: lets Claude clients (Claude Code, Claude Desktop, the
-//! built-in chat) work in the project that is open in Quire.
+//! MCP server of Novapaper: lets Claude clients (Claude Code, Claude Desktop, the
+//! built-in chat) work in the project that is open in Novapaper.
 //!
 //! - [`host`]: what the server needs from the app (`QuireHost`, implemented by the Tauri shell).
 //! - [`server`]: the MCP tools.

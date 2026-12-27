@@ -84,7 +84,17 @@ body {
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
+/* Pulling the bar away opens the PDF in its own window. */
+.pdf-bar.undockable { cursor: grab; }
+.pdf-bar.dragging { cursor: grabbing; }
+.pdf-undock-outline {
+  position: fixed; inset: 0 auto auto 0; z-index: 1000; pointer-events: none;
+  border: 2px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft);
+}
+.pdf-undock-outline[hidden] { display: none; }
 .logs-btn { position: relative; }
+/* In the status line while the PDF is in its own window. */
+.qs-status .logs-btn { flex: none; width: 24px; height: 20px; margin-right: 8px; padding: 0; vertical-align: middle; }
 .logs-btn.active { color: var(--accent); background: var(--accent-soft); }
 .logs-count {
   position: absolute; top: -1px; right: -2px;

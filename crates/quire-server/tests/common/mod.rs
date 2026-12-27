@@ -54,7 +54,7 @@ pub async fn start_with(tweak: impl FnOnce(&mut Config)) -> Option<Server> {
     let web = tempfile::tempdir().unwrap();
     std::fs::write(
         web.path().join("index.html"),
-        "<!doctype html><title>Quire</title>",
+        "<!doctype html><title>Novapaper</title>",
     )
     .unwrap();
     std::fs::write(web.path().join("app.js"), "console.log(1)").unwrap();

@@ -16,7 +16,7 @@ import type {
 } from "./types";
 
 const DAY = 86_400_000;
-const ORIGIN = "https://quire.example.org";
+const ORIGIN = "https://novapaper.example.org";
 
 interface MockUser extends AdminUser {
   password: string;

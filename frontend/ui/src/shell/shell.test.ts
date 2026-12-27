@@ -67,6 +67,27 @@ describe("shell frame", () => {
     expect(() => s.slots.panel("chat")).toThrow();
   });
 
+  it("offers the PDF window only when given and keeps the logs reachable meanwhile", () => {
+    create();
+    expect($('.qs-mode[data-mode="window"]')).toBeNull();
+    const onPdfWindow = vi.fn();
+    const s = create({ onPdfWindow });
+    $('.qs-mode[data-mode="window"]').click();
+    // The app decides (the popup may be blocked).
+    expect(onPdfWindow).toHaveBeenCalledOnce();
+    expect(s.viewMode()).toBe("both");
+    s.setLogsVisible(true);
+    s.setViewMode("window");
+    expect(col("pdf").hidden).toBe(true);
+    expect(col("editor").hidden).toBe(false);
+    expect(col("editor").contains(s.slots.logs)).toBe(true);
+    s.setViewMode("both");
+    expect(col("pdf").contains(s.slots.logs)).toBe(true);
+    // Not restored at the next start: there is no window then.
+    s.setViewMode("window");
+    expect(create({ onPdfWindow }).viewMode()).toBe("both");
+  });
+
   it("opens one panel at a time; clicking the open entry closes it", () => {
     const s = create();
     expect(s.activePanel()).toBe("files");

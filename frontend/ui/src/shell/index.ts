@@ -23,7 +23,7 @@ import { railTitle, t } from "./i18n";
 export { railTitle } from "./i18n";
 
 export type RailPanel = "files" | "search" | "outline" | "chat" | "help";
-export type ViewMode = "editor" | "both" | "pdf";
+export type ViewMode = "editor" | "both" | "pdf" | "window";
 
 export interface ShellSlots {
   /** Right of the menu button: way back to the project list, track changes. */
@@ -71,6 +71,11 @@ export interface ShellOptions {
   rail: RailEntry[];
   /** Panel open at start (default "files"); null = all closed. */
   initialPanel?: RailPanel | null;
+  /**
+   * Adds a fourth view mode, "PDF in its own window". The button only calls this; the app opens
+   * the window and then sets the mode "window" (it is never restored at start).
+   */
+  onPdfWindow?: () => void;
   /** localStorage key prefix for widths, view mode and open panel (default "quire.shell"). */
   storageKey?: string;
 }
@@ -265,12 +270,12 @@ export function createShell(root: HTMLElement, options: ShellOptions): ShellHand
   const bottom = div("qs-bottom");
   const modeButtons = new Map<ViewMode, HTMLButtonElement>();
   const modeLabels = new Map<ViewMode, HTMLElement>();
-  for (const m of MODES) {
+  for (const m of options.onPdfWindow ? [...MODES, "window" as const] : MODES) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "qs-mode";
     b.dataset.mode = m;
-    b.addEventListener("click", () => setViewMode(m));
+    b.addEventListener("click", () => (m === "window" ? options.onPdfWindow!() : setViewMode(m)));
     modeLabels.set(m, iconLabel(b, `mode-${m}`, { iconOnly: true }));
     modes.append(b);
     modeButtons.set(m, b);
@@ -289,12 +294,15 @@ export function createShell(root: HTMLElement, options: ShellOptions): ShellHand
   /** Shows and hides columns with CSS only: slotted modules stay where they are. */
   function apply() {
     const showSide = mode !== "pdf";
+    // With the PDF in its own window the logs go below the editor.
+    const logsCol = mode === "window" ? editorCol : pdfCol;
+    if (logsWrap.parentElement !== logsCol) logsCol.append(logsSplit, logsWrap);
     root.dataset.mode = mode;
     panelCol.hidden = !showSide || active === null;
     for (const [name, p] of panels) p.hidden = name !== active;
     editorCol.hidden = !showSide;
     reviewCol.hidden = !showSide || !review;
-    pdfCol.hidden = mode === "editor";
+    pdfCol.hidden = mode === "editor" || mode === "window";
     logsWrap.hidden = !logs;
     panelSplit.hidden = panelCol.hidden;
     reviewSplit.hidden = reviewCol.hidden;
@@ -347,9 +355,9 @@ export function createShell(root: HTMLElement, options: ShellOptions): ShellHand
   }
 
   function setViewMode(next: ViewMode) {
-    if (!MODES.includes(next) || next === mode) return;
+    if (!(MODES.includes(next) || next === "window") || next === mode) return;
     mode = next;
-    save(keys.mode, mode);
+    if (next !== "window") save(keys.mode, mode);
     changed();
   }
 
@@ -367,9 +375,9 @@ export function createShell(root: HTMLElement, options: ShellOptions): ShellHand
       const rect = target.getBoundingClientRect();
       const start = row ? e.clientY : e.clientX;
       const startSize = row ? rect.height : rect.width;
-      // Room the neighbour can give: the editor (columns) or the PDF (logs).
+      // Room the neighbour can give: the editor (columns) or what is above the logs.
       const spare = row
-        ? pdf.getBoundingClientRect().height - MIN.pdf / 2
+        ? (mode === "window" ? editor : pdf).getBoundingClientRect().height - MIN.pdf / 2
         : editorCol.getBoundingClientRect().width - EDITOR_MIN;
       const max = Math.max(MIN[size], startSize + Math.max(0, spare));
       // The panel grows to the right, everything else towards the left/top.

@@ -84,11 +84,11 @@ export async function authenticateServer(urlInput: string, tokenInput: string) {
 
 export type ServerConnection = Awaited<ReturnType<typeof authenticateServer>>;
 
-/** Name of the token the app creates for itself, e.g. "Quire Desktop (macOS)". */
+/** Name of the token the app creates for itself, e.g. "Novapaper Desktop (macOS)". */
 function tokenName(): string {
   const ua = navigator.userAgent;
   const os = /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
-  return os ? `Quire Desktop (${os})` : "Quire Desktop";
+  return os ? `Novapaper Desktop (${os})` : "Novapaper Desktop";
 }
 
 /**
@@ -171,7 +171,7 @@ export function connectDialog(
   };
   const address = input("url", "text", options?.expiredUrl ?? saved?.url ?? "");
   address.inputMode = "url";
-  address.placeholder = "https://quire.example.org";
+  address.placeholder = "https://novapaper.example.org";
   const email = input("email", "email", saved?.email ?? "");
   email.autocomplete = "username";
   const password = input("password", "password");

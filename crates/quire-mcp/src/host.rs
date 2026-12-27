@@ -54,6 +54,9 @@ pub struct EditRequest {
     pub new_string: String,
     #[serde(default)]
     pub replace_all: bool,
+    /// Name the AI client gave itself on connecting (`clientInfo`), for the author.
+    #[serde(default)]
+    pub client: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +77,9 @@ pub struct CommentRequest {
     /// Id of the comment to answer instead of starting a new one.
     #[serde(default)]
     pub reply_to: Option<String>,
+    /// Name the AI client gave itself on connecting (`clientInfo`), for the author.
+    #[serde(default)]
+    pub client: Option<String>,
 }
 
 pub type HostResult<T> = Result<T, String>;
@@ -97,7 +103,8 @@ pub trait QuireHost: Send + Sync + 'static {
     /// Applies an exact-text edit in the editor (undoable, then saved).
     fn edit(&self, request: EditRequest) -> HostResult<EditOutcome>;
     /// Creates or overwrites a file through the editor (undoable if open), then saved.
-    fn write_file(&self, path: &str, text: &str) -> HostResult<()>;
+    /// `client` is the AI client's name (see [`EditRequest::client`]).
+    fn write_file(&self, path: &str, text: &str, client: Option<&str>) -> HostResult<()>;
     /// Opens `path` at `line` (1-based) in the editor; with `show_pdf` also scrolls the PDF there.
     fn reveal(&self, path: &str, line: u32, show_pdf: bool) -> HostResult<()>;
     /// Open suggestions and comments of a file (JSON list, see the `list_review` tool).

@@ -5,6 +5,7 @@ import { EditorView } from "@codemirror/view";
 import { createMockBackend } from "../api/mock";
 import type { Backend } from "../api/backend";
 import { Bus } from "../bus";
+import { aiUser } from "../collab/ai";
 import { createEditor, STATE_DELAY_MS, type EditorHandle } from "./index";
 
 const FILES = {
@@ -61,6 +62,14 @@ describe("applyEdit", () => {
 
     undo(view());
     expect(view().state.doc.toString()).toBe("X" + FILES["main.typ"]);
+  });
+
+  it("records the change under the AI that made it", async () => {
+    await editor.open("main.typ");
+    await editor.applyEdit("main.typ", "Welt", "Erde", false, aiUser("codex-mcp-client"));
+    const authors = editor.reviewStore("main.typ")!.items().map((p) => p.item.author.name);
+    expect(authors.length).toBeGreaterThan(0);
+    expect(new Set(authors)).toEqual(new Set(["Codex (KI)"]));
   });
 
   it("replaceAll replaces every match and returns the count", async () => {

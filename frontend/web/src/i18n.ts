@@ -6,7 +6,7 @@ import type { Role } from "./api/types";
 
 export const t = register("web", {
   de: {
-    appName: "Quire",
+    appName: "Novapaper",
     loading: "Lädt …",
     cancel: "Abbrechen",
     close: "Schließen",
@@ -38,7 +38,7 @@ export const t = register("web", {
 
     registerTitle: "Konto anlegen",
     registerSubmit: "Konto anlegen",
-    registerIntro: "Du wurdest zu Quire eingeladen. Die Einladung gilt bis {date}.",
+    registerIntro: "Du wurdest zu Novapaper eingeladen. Die Einladung gilt bis {date}.",
     registerEmailLocked: "Die Einladung gilt für diese Adresse.",
     registerInvalid: "Dieser Einladungslink ist ungültig, abgelaufen oder wurde schon benutzt.",
     toLogin: "Zur Anmeldung",
@@ -183,7 +183,7 @@ export const t = register("web", {
     err_alreadyMember: "Diese Person ist schon Mitglied.",
   },
   en: {
-    appName: "Quire",
+    appName: "Novapaper",
     loading: "Loading …",
     cancel: "Cancel",
     close: "Close",
@@ -215,7 +215,7 @@ export const t = register("web", {
 
     registerTitle: "Create account",
     registerSubmit: "Create account",
-    registerIntro: "You have been invited to Quire. The invite is valid until {date}.",
+    registerIntro: "You have been invited to Novapaper. The invite is valid until {date}.",
     registerEmailLocked: "The invite is for this address.",
     registerInvalid: "This invite link is invalid, expired or already used.",
     toLogin: "Go to sign in",

@@ -3,7 +3,7 @@ name = "quire-mcp"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "MCP server of Quire: lets Claude clients work in the open project."
+description = "MCP server of Novapaper: lets Claude clients work in the open project."
 
 [dependencies]
 quire-core.workspace = true

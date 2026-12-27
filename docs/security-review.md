@@ -1,4 +1,4 @@
-# Security review: hosted Quire server and web app
+# Security review: hosted Novapaper server and web app
 
 Date: 2026-12-08 · Reviewer: Claude
 

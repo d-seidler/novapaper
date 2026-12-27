@@ -1,5 +1,5 @@
 name: Release
-# Baut Quire für macOS (universal: Apple Silicon und Intel), Windows und Linux und
+# Baut Novapaper für macOS (universal: Apple Silicon und Intel), Windows und Linux und
 # veröffentlicht die Pakete als GitHub-Release. Start mit einem Versions-Tag, der zur Version in
 # Cargo.toml, src-tauri/tauri.conf.json und package.json passt:
 #   git tag v0.1.0 && git push origin v0.1.0
@@ -108,7 +108,7 @@ jobs:
         run: |
           npx tauri build --ci --target universal-apple-darwin --bundles app,dmg
           mkdir -p upload
-          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg upload/Quire-macos-universal.dmg
+          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg upload/Novapaper-macos-universal.dmg
 
       - name: Bauen (Windows)
         if: matrix.name == 'windows'
@@ -116,17 +116,17 @@ jobs:
         run: |
           npx tauri build --ci --bundles nsis
           mkdir -p upload
-          cp target/release/bundle/nsis/*-setup.exe upload/Quire-windows-x64-setup.exe
-          cp target/release/quire.exe upload/Quire.exe
-          (cd upload && 7z a Quire-windows-x64-portable.zip Quire.exe && rm Quire.exe)
+          cp target/release/bundle/nsis/*-setup.exe upload/Novapaper-windows-x64-setup.exe
+          cp target/release/novapaper.exe upload/Novapaper.exe
+          (cd upload && 7z a Novapaper-windows-x64-portable.zip Novapaper.exe && rm Novapaper.exe)
 
       - name: Bauen (Linux)
         if: matrix.name == 'linux'
         run: |
           npx tauri build --ci --bundles deb,appimage
           mkdir -p upload
-          cp target/release/bundle/deb/*.deb upload/Quire-linux-x64.deb
-          cp target/release/bundle/appimage/*.AppImage upload/Quire-linux-x64.AppImage
+          cp target/release/bundle/deb/*.deb upload/Novapaper-linux-x64.deb
+          cp target/release/bundle/appimage/*.AppImage upload/Novapaper-linux-x64.AppImage
 
       - uses: actions/upload-artifact@v4
         with:
@@ -153,8 +153,8 @@ jobs:
             echo
             echo "| System | Datei |"
             echo "|---|---|"
-            for n in Quire-macos-universal.dmg Quire-windows-x64-setup.exe \
-                     Quire-windows-x64-portable.zip Quire-linux-x64.AppImage Quire-linux-x64.deb; do
+            for n in Novapaper-macos-universal.dmg Novapaper-windows-x64-setup.exe \
+                     Novapaper-windows-x64-portable.zip Novapaper-linux-x64.AppImage Novapaper-linux-x64.deb; do
               [ -f "upload/$n" ] || continue
               case "$n" in
                 *macos*) sys="macOS 11+ (Apple Silicon und Intel)" ;;
@@ -166,17 +166,17 @@ jobs:
               echo "| $sys | [$n](https://github.com/${{ github.repository }}/releases/download/$TAG/$n) |"
             done
             echo
-            echo "**macOS:** DMG öffnen und Quire nach „Programme“ ziehen, dann beim ersten Start"
+            echo "**macOS:** DMG öffnen und Novapaper nach „Programme“ ziehen, dann beim ersten Start"
             echo "Rechtsklick › Öffnen (die App ist nicht notarisiert). Meldet macOS, sie sei beschädigt:"
-            echo '`xattr -dr com.apple.quarantine /Applications/Quire.app` im Terminal.'
+            echo '`xattr -dr com.apple.quarantine /Applications/Novapaper.app` im Terminal.'
             echo
-            echo "**Windows:** Installationsprogramm starten, oder die ZIP-Datei entpacken und Quire.exe"
+            echo "**Windows:** Installationsprogramm starten, oder die ZIP-Datei entpacken und Novapaper.exe"
             echo "starten. Warnt SmartScreen: Weitere Informationen › Trotzdem ausführen (nicht signiert)."
             echo "Braucht die WebView2-Laufzeit (bei Windows 10/11 meist vorhanden; das Installationsprogramm"
             echo "lädt sie bei Bedarf nach)."
             echo
-            echo '**Linux:** `chmod +x Quire-linux-x64.AppImage` und starten, oder'
-            echo '`sudo apt install ./Quire-linux-x64.deb`.'
+            echo '**Linux:** `chmod +x Novapaper-linux-x64.AppImage` und starten, oder'
+            echo '`sudo apt install ./Novapaper-linux-x64.deb`.'
             echo
             echo "Für den Verlauf (Versionen, Vergleich) muss Git installiert sein."
             echo
@@ -197,16 +197,16 @@ jobs:
             gh release upload "$TAG" upload/* --clobber
             gh release edit "$TAG" --notes-file notes.md
           else
-            gh release create "$TAG" upload/* --title "Quire ${TAG#v}" --notes-file notes.md --latest
+            gh release create "$TAG" upload/* --title "Novapaper ${TAG#v}" --notes-file notes.md --latest
           fi
-      # Ein öffentliches Repository spiegelt die Releases (<owner>/Quire-releases), damit Leute
+      # Ein öffentliches Repository spiegelt die Releases (<owner>/Novapaper-releases), damit Leute
       # ohne Zugriff auf dieses Repository die Downloads und die neueste Versionsnummer
       # (latest.json) bekommen. Braucht das Secret RELEASES_TOKEN (Token mit „Contents: read and
       # write“ auf jenem Repository); ohne es wird der Schritt übersprungen.
       - name: In das öffentliche Release-Repository spiegeln
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          MIRROR: ${{ github.repository_owner }}/Quire-releases
+          MIRROR: ${{ github.repository_owner }}/Novapaper-releases
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "Kein Secret RELEASES_TOKEN: Release nicht gespiegelt, latest.json nicht aktualisiert."
@@ -219,7 +219,7 @@ jobs:
             gh release upload "$TAG" upload/* --clobber -R "$MIRROR"
             gh release edit "$TAG" --notes-file mirror-notes.md -R "$MIRROR"
           else
-            gh release create "$TAG" upload/* -R "$MIRROR" --title "Quire $VERSION" \
+            gh release create "$TAG" upload/* -R "$MIRROR" --title "Novapaper $VERSION" \
               --notes-file mirror-notes.md --latest
           fi
           jq -n --arg v "$VERSION" --arg u "https://github.com/$MIRROR/releases/tag/$TAG" \
@@ -227,5 +227,5 @@ jobs:
           cat latest.json
           SHA=$(gh api "repos/$MIRROR/contents/latest.json" -q .sha 2>/dev/null || true)
           gh api -X PUT "repos/$MIRROR/contents/latest.json" \
-            -f message="Quire $VERSION" -f content="$(base64 -w0 latest.json)" \
+            -f message="Novapaper $VERSION" -f content="$(base64 -w0 latest.json)" \
             ${SHA:+-f sha="$SHA"}

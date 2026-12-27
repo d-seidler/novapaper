@@ -3,7 +3,7 @@ name = "quire-collab"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Embeddable Yjs rooms, project files and history for Quire."
+description = "Embeddable Yjs rooms, project files and history for Novapaper."
 
 [dependencies]
 quire-history.workspace = true

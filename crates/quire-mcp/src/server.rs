@@ -1,4 +1,4 @@
-//! MCP tools of Quire (CONTRACT: names, parameters and descriptions are fixed;
+//! MCP tools of Novapaper (CONTRACT: names, parameters and descriptions are fixed;
 //! the bodies are implemented in wave 3).
 
 use std::sync::Arc;
@@ -6,6 +6,7 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use quire_core::types::{CompileOutcome, Diagnostic, FileEntry, SearchHit, SearchQuery, Severity};
+use rmcp::handler::server::common::{AsRequestContext, FromContextPart};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, ServerCapabilities, ServerConfig};
@@ -15,8 +16,8 @@ use serde::Deserialize;
 use crate::host::{CommentRequest, EditRequest, HostResult, QuireHost, Status};
 
 /// Instructions every client receives on connect.
-pub const INSTRUCTIONS: &str = "Quire ist ein Typst-Editor mit Live-PDF. Diese Werkzeuge arbeiten im gerade \
-in Quire geöffneten Projekt, zusammen mit dem Nutzer. Pfade sind relativ zum Projektordner mit '/'. \
+pub const INSTRUCTIONS: &str = "Novapaper ist ein Typst-Editor mit Live-PDF. Diese Werkzeuge arbeiten im gerade \
+in Novapaper geöffneten Projekt, zusammen mit dem Nutzer. Pfade sind relativ zum Projektordner mit '/'. \
 Erst `status` aufrufen (offene Datei, Cursor, Auswahl, Kompilierstand). Dateien mit `read_file` lesen \
 (enthält ungespeicherte Änderungen), mit `edit_file` ändern (exakter Textersatz wie das Edit-Werkzeug von \
 Claude Code). Nach Änderungen `get_diagnostics` prüfen und das Ergebnis mit `render_page` ansehen.";
@@ -96,6 +97,22 @@ pub struct CommentArgs {
     pub text: String,
     #[schemars(description = "Id eines Kommentars aus list_review, um darauf zu antworten")]
     pub reply_to: Option<String>,
+}
+
+/// Name of the calling AI client (`clientInfo` of the handshake: title, else name).
+pub struct Client(pub Option<String>);
+
+impl<C: AsRequestContext> FromContextPart<C> for Client {
+    fn from_context_part(context: &mut C) -> Result<Self, ErrorData> {
+        Ok(Self(context.as_request_context().client_info().and_then(
+            |i| {
+                [i.title, Some(i.name)]
+                    .into_iter()
+                    .flatten()
+                    .find(|n| !n.trim().is_empty())
+            },
+        )))
+    }
 }
 
 #[derive(Clone)]
@@ -447,10 +464,11 @@ impl QuireServer {
     }
 
     #[tool(
-        description = "Ersetzt exakten Text in einer Datei, im Editor von Quire (rückgängig machbar) und gespeichert. old_string muss eindeutig vorkommen, sonst replace_all setzen oder mehr Kontext angeben."
+        description = "Ersetzt exakten Text in einer Datei, im Editor von Novapaper (rückgängig machbar) und gespeichert. old_string muss eindeutig vorkommen, sonst replace_all setzen oder mehr Kontext angeben."
     )]
     async fn edit_file(
         &self,
+        Client(client): Client,
         Parameters(args): Parameters<EditFileArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         if args.old_string.is_empty() {
@@ -465,6 +483,7 @@ impl QuireServer {
             old_string: args.old_string,
             new_string: args.new_string,
             replace_all: args.replace_all.unwrap_or(false),
+            client,
         };
         reply(self.host(move |h| h.edit(request)).await?, |o| {
             format!(
@@ -475,17 +494,19 @@ impl QuireServer {
     }
 
     #[tool(
-        description = "Legt eine Datei an oder überschreibt sie komplett (über den Editor von Quire)."
+        description = "Legt eine Datei an oder überschreibt sie komplett (über den Editor von Novapaper)."
     )]
     async fn write_file(
         &self,
+        Client(client): Client,
         Parameters(args): Parameters<WriteFileArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         let lines = args.content.lines().count();
         let WriteFileArgs { path, content } = args;
         let p = path.clone();
         reply(
-            self.host(move |h| h.write_file(&p, &content)).await?,
+            self.host(move |h| h.write_file(&p, &content, client.as_deref()))
+                .await?,
             |()| format!("{path} geschrieben ({})", plural(lines, "Zeile", "Zeilen")),
         )
     }
@@ -514,7 +535,7 @@ impl QuireServer {
     }
 
     #[tool(
-        description = "Offene Vorschläge (Einfügungen/Löschungen) und Kommentare einer Datei mit Autor, Zeile, Text und Antworten. Vorschläge von Claude (KI) sind deine eigenen, noch nicht angenommenen Änderungen."
+        description = "Offene Vorschläge (Einfügungen/Löschungen) und Kommentare einer Datei mit Autor, Zeile, Text und Antworten. Vorschläge unter deinem Namen mit dem Zusatz (KI) sind deine eigenen, noch nicht angenommenen Änderungen."
     )]
     async fn list_review(
         &self,
@@ -527,10 +548,11 @@ impl QuireServer {
     }
 
     #[tool(
-        description = "Schreibt einen Kommentar als Claude (KI) an eine Textstelle (quote) oder antwortet auf einen Kommentar (reply_to). Für Hinweise und Rückfragen, ohne den Text zu ändern."
+        description = "Schreibt einen Kommentar unter deinem Namen mit dem Zusatz (KI) an eine Textstelle (quote) oder antwortet auf einen Kommentar (reply_to). Für Hinweise und Rückfragen, ohne den Text zu ändern."
     )]
     async fn comment(
         &self,
+        Client(client): Client,
         Parameters(args): Parameters<CommentArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         if args.text.trim().is_empty() {
@@ -544,6 +566,7 @@ impl QuireServer {
             quote: args.quote.unwrap_or_default(),
             text: args.text,
             reply_to: args.reply_to,
+            client,
         };
         reply(self.host(move |h| h.comment(request)).await?, |id| {
             format!("Kommentar {id} angelegt")
@@ -562,7 +585,7 @@ pub fn server_info() -> ServerConfig {
     ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
         .with_instructions(INSTRUCTIONS)
         .with_server_info(rmcp::model::Implementation::new(
-            "quire",
+            "novapaper",
             env!("CARGO_PKG_VERSION"),
         ))
 }
@@ -594,7 +617,7 @@ mod tests {
         listed.sort();
         assert_eq!(listed, namen);
         let info = serde_json::to_value(server_info()).unwrap();
-        assert_eq!(info["serverInfo"]["name"], "quire");
+        assert_eq!(info["serverInfo"]["name"], "novapaper");
         assert!(info["capabilities"]["tools"].is_object(), "{info}");
         assert_eq!(
             namen,

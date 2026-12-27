@@ -3,7 +3,7 @@ name = "quire-server"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Hosted Quire: accounts, projects, real-time collaboration and the web app (browser compiles)."
+description = "Hosted Novapaper: accounts, projects, real-time collaboration and the web app (browser compiles)."
 
 [dependencies]
 quire-collab.workspace = true
